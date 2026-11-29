@@ -3055,7 +3055,8 @@
             const info = unlockInfo();
             const banked = state.bankedMinutes || 0;
             const budget = state.duration + banked;  // what you'll have to spend when this session ends
-            const type = a ? a.type : typeForMinutes(budget, info);
+            const picked = state.pick && buildStatus(state.pick, budget, info) === "ok";
+            const type = a ? a.type : (picked ? state.pick : typeForMinutes(budget, info));
             $("buildIcon").textContent = TYPES[type].icon;
             $("buildName").textContent = (a ? "Building " : "") + TYPES[type].name;
 
@@ -3238,13 +3239,14 @@
             btn.addEventListener("click", () => {
                 if (!isUnlocked(key, unlockInfo())) return toast(`${t.icon} ${t.name}: ${unlockText(key)}.`);
                 state.duration = Math.max(t.min, 10);
+                state.pick = key;
                 save();
                 renderSetup();
             });
             $("tiers").appendChild(btn);
         }
 
-        $("dur").addEventListener("input", e => { state.duration = Number(e.target.value); save(); renderSetup(); });
+        $("dur").addEventListener("input", e => { state.duration = Number(e.target.value); state.pick = null; save(); renderSetup(); });
         $("tag").value = state.tag;
         $("tag").addEventListener("input", e => { state.tag = e.target.value; save(); });
         $("strict").checked = state.strict;
