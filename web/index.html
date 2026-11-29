@@ -2831,8 +2831,10 @@
             const minutes = state.duration;
             const tile = pickTile(state);
             if (!tile) return toast("Your island is full! There's no room left to build.");
+            const budget = minutes + (state.bankedMinutes || 0);
+            const picked = state.pick && buildStatus(state.pick, budget, unlockInfo()) === "ok";
             state.active = {
-                start: Date.now(), minutes, type: typeForMinutes(minutes + (state.bankedMinutes || 0)), tag: state.tag.trim(),
+                start: Date.now(), minutes, type: picked ? state.pick : typeForMinutes(budget), picked, tag: state.tag.trim(),
                 dr: tile.dr, dc: tile.dc, strict: state.strict, lastSeen: Date.now(), hiddenAt: null
             };
             save();
@@ -2916,6 +2918,7 @@
             if (city) { city.setSiteProgress(1); city.rebuild(); }
             chime();
             renderAll(); // shows the building chooser
+            if (a.picked && state.pendingBuild) finishPendingBuild(a.type);
         }
 
         /* ----- Minute budget -----
