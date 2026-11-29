@@ -1,0 +1,2948 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ASCEND · Focus City</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg: #EAF4EC;
+            --panel: #FFFBF3;
+            --card: #FFFFFF;
+            --ink: #34394A;
+            --muted: #7E8497;
+            --line: #F0E7D7;
+            --green: #5DAF6F;
+            --green-d: #468E57;
+            --red: #E06B5A;
+            --amber: #E9B949;
+            --sky: #8ED1E6;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            height: 100vh;
+            background: var(--bg);
+            color: var(--ink);
+            font-family: "Nunito", "Trebuchet MS", sans-serif;
+            overflow: hidden;
+        }
+
+        .app { display: flex; height: 100vh; }
+
+        /* ---------- City view ---------- */
+        .city-wrap {
+            position: relative;
+            flex: 1;
+            min-width: 0;
+            background: var(--sky);
+            overflow: hidden;
+        }
+
+        #city { position: absolute; inset: 0; }
+        #city canvas { display: block; }
+
+        .city-hud {
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            right: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+            pointer-events: none;
+        }
+
+        .brand .logo {
+            display: block;
+            font-size: 34px;
+            font-weight: 900;
+            letter-spacing: 3px;
+            color: #fff;
+            text-shadow: 0 3px 0 rgba(40, 110, 140, .35);
+        }
+
+        .brand .sub {
+            color: #fff;
+            font-weight: 700;
+            opacity: .9;
+            text-shadow: 0 1px 0 rgba(40, 110, 140, .4);
+        }
+
+        .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+
+        .chip {
+            background: rgba(255, 255, 255, .85);
+            backdrop-filter: blur(4px);
+            padding: 7px 12px;
+            border-radius: 999px;
+            font-weight: 800;
+            font-size: 14px;
+            box-shadow: 0 2px 0 rgba(40, 110, 140, .18);
+        }
+
+        .city-controls {
+            position: absolute;
+            right: 16px;
+            bottom: 16px;
+            display: flex;
+            gap: 8px;
+        }
+
+        .icon-btn {
+            width: 40px;
+            height: 40px;
+            border: 0;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, .9);
+            font-size: 18px;
+            font-weight: 900;
+            color: var(--ink);
+            cursor: pointer;
+            box-shadow: 0 2px 0 rgba(40, 110, 140, .2);
+        }
+
+        .icon-btn:hover { background: #fff; }
+
+        .focus-banner {
+            position: absolute;
+            left: 50%;
+            bottom: 18px;
+            transform: translateX(-50%);
+            background: rgba(52, 57, 74, .86);
+            color: #fff;
+            padding: 10px 18px;
+            border-radius: 999px;
+            font-weight: 800;
+            font-size: 14px;
+            white-space: nowrap;
+            max-width: calc(100% - 120px);
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .tooltip {
+            position: absolute;
+            pointer-events: none;
+            background: #fff;
+            border-radius: 14px;
+            padding: 10px 14px;
+            box-shadow: 0 10px 30px rgba(30, 60, 80, .22);
+            font-size: 13px;
+            line-height: 1.45;
+            min-width: 150px;
+            transform: translate(-50%, calc(-100% - 14px));
+        }
+
+        .tooltip b { font-size: 15px; display: block; }
+        .tooltip span { color: var(--muted); display: block; }
+
+        .hidden { display: none !important; }
+
+        /* ---------- Side panel ---------- */
+        .panel {
+            width: 380px;
+            flex-shrink: 0;
+            overflow-y: auto;
+            background: var(--panel);
+            border-left: 1px solid var(--line);
+            padding: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .card {
+            background: var(--card);
+            border-radius: 20px;
+            padding: 16px;
+            box-shadow: 0 2px 0 var(--line), 0 8px 24px rgba(60, 70, 90, .05);
+        }
+
+        .card h3 {
+            margin: 0 0 10px;
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            color: var(--muted);
+        }
+
+        .timer-card { text-align: center; }
+
+        .ring-wrap { position: relative; width: 210px; height: 210px; margin: 4px auto 10px; }
+        .ring { width: 100%; height: 100%; transform: rotate(-90deg); }
+        .ring-bg { fill: #F4EFE4; stroke: #EDE5D3; stroke-width: 12; }
+
+        .ring-fg {
+            fill: none;
+            stroke: var(--green);
+            stroke-width: 12;
+            stroke-linecap: round;
+            transition: stroke-dashoffset .3s linear;
+        }
+
+        .ring-center {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .build-icon { font-size: 38px; line-height: 1; }
+        .time { font-size: 44px; font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: 1px; }
+        .build-name { font-weight: 800; color: var(--muted); font-size: 14px; }
+
+        .lbl {
+            display: flex;
+            justify-content: space-between;
+            font-weight: 700;
+            font-size: 14px;
+            margin-bottom: 6px;
+        }
+
+        input[type=range] { width: 100%; accent-color: var(--green); }
+
+        .tiers { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin: 8px 0 12px; }
+
+        .tier {
+            border: 2px solid var(--line);
+            background: #fff;
+            border-radius: 12px;
+            padding: 5px 0;
+            font: inherit;
+            font-size: 12px;
+            font-weight: 800;
+            color: var(--muted);
+            cursor: pointer;
+        }
+
+        .tier .e { display: block; font-size: 18px; }
+        .tier .m { white-space: nowrap; }
+        .tier.avail { color: var(--ink); }
+        .tier.on { border-color: var(--green); color: var(--green-d); background: #F1F9F2; }
+        .tier.locked { background: #F6F2EA; border-style: dashed; color: #A9A397; font-size: 11px; }
+        .tier.locked .e { filter: grayscale(1); opacity: .45; }
+
+        /* ---------- Building chooser (after a session) ---------- */
+        .modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(40, 60, 80, .45);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 40;
+        }
+
+        .modal-card {
+            background: var(--panel);
+            border-radius: 22px;
+            padding: 20px;
+            width: min(600px, 100%);
+            max-height: calc(100vh - 32px);
+            overflow-y: auto;
+            box-shadow: 0 20px 50px rgba(30, 60, 80, .3);
+        }
+
+        .modal-card h2 { margin: 0 0 4px; font-size: 22px; font-weight: 900; }
+        .modal-card p { margin: 0 0 14px; color: var(--muted); font-size: 14px; font-weight: 700; }
+
+        .choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+
+        .choice {
+            border: 2px solid var(--line);
+            background: #fff;
+            border-radius: 14px;
+            padding: 10px 12px;
+            font: inherit;
+            text-align: left;
+            color: var(--ink);
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .choice .e { font-size: 26px; line-height: 1.2; }
+        .choice b { font-size: 15px; }
+        .choice small { color: var(--muted); font-weight: 700; font-size: 12px; }
+        .choice small.why { color: var(--red); }
+        /* Only hovering turns a card green. Keyboard focus gets its own dashed blue ring,
+           so it never looks like "selected". */
+        .choice:hover:not(:disabled) { border-color: var(--green); background: #F1F9F2; }
+        .choice:focus { outline: none; }
+        .choice:focus-visible { outline: 3px dashed #5B8DD6; outline-offset: 2px; }
+        .choice:disabled { cursor: default; opacity: .55; background: #F6F2EA; }
+        .choice:disabled .e { filter: grayscale(1); }
+
+        .budget { font-size: 26px; font-weight: 900; color: var(--green-d); margin: 2px 0 12px; }
+        .chooser-foot { display: flex; justify-content: flex-end; margin-top: 14px; }
+        .chooser-foot .btn { width: auto; margin: 0; padding: 12px 22px; font-size: 15px; }
+
+        .bank { margin: 8px 0 0; font-size: 13px; font-weight: 800; color: var(--green-d); background: #F1F9F2; border-radius: 10px; padding: 6px 10px; }
+
+        /* ---------- Onboarding (first visit) ---------- */
+        .onboard {
+            position: fixed;
+            inset: 0;
+            z-index: 60;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            background: linear-gradient(180deg, var(--sky) 0%, #BFE6D0 60%, var(--bg) 100%);
+            overflow-y: auto;
+        }
+
+        .ob-card {
+            background: var(--panel);
+            border-radius: 28px;
+            padding: 32px 28px;
+            width: min(440px, 100%);
+            text-align: center;
+            box-shadow: 0 4px 0 var(--line), 0 24px 60px rgba(30, 60, 80, .18);
+        }
+
+        .ob-art { font-size: 54px; line-height: 1; margin-bottom: 10px; }
+        .ob-card h1 { margin: 0 0 8px; font-size: 28px; font-weight: 900; }
+        .ob-card h1 span { color: var(--green-d); letter-spacing: 2px; }
+        .ob-tag { margin: 0 0 22px; color: var(--muted); font-weight: 700; }
+        .ob-card label { display: block; text-align: left; font-weight: 800; margin-bottom: 6px; }
+        .ob-goal { display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 800; }
+        .ob-goal input { width: 96px; text-align: center; font-size: 22px; }
+        .ob-err { color: var(--red); font-weight: 700; font-size: 13px; margin: 8px 0 0; }
+        .ob-row { display: flex; gap: 10px; }
+        .ob-row .btn { flex: 1; }
+        .btn:disabled { opacity: .5; cursor: default; }
+        .ob-steps { display: flex; gap: 6px; justify-content: center; margin-top: 18px; }
+        .ob-steps i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+        .ob-steps i.on { background: var(--green); }
+
+        .text-in {
+            width: 100%;
+            border: 2px solid var(--line);
+            border-radius: 12px;
+            padding: 10px 12px;
+            font: inherit;
+            font-weight: 700;
+            color: var(--ink);
+            outline: none;
+        }
+
+        .text-in:focus { border-color: var(--green); }
+
+        .toggle {
+            display: flex;
+            gap: 8px;
+            align-items: flex-start;
+            text-align: left;
+            font-size: 13px;
+            color: var(--muted);
+            margin: 10px 0 2px;
+            cursor: pointer;
+        }
+
+        .toggle input { accent-color: var(--green); margin-top: 3px; }
+
+        .btn {
+            width: 100%;
+            border: 0;
+            border-radius: 14px;
+            padding: 14px;
+            font: inherit;
+            font-size: 17px;
+            font-weight: 900;
+            cursor: pointer;
+            margin-top: 12px;
+            transition: transform .08s;
+        }
+
+        .btn:active { transform: translateY(2px); }
+        .btn.primary { background: var(--green); color: #fff; box-shadow: 0 4px 0 var(--green-d); }
+        .btn.danger { background: #fff; color: var(--red); border: 2px solid #F3C8C1; box-shadow: none; }
+        .btn.small { font-size: 14px; padding: 10px; margin-top: 8px; }
+        .btn.ghost { background: #F4EFE4; color: var(--ink); }
+
+        .hint { margin: 8px 0 0; font-size: 13px; color: var(--muted); min-height: 1em; }
+
+        .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .stat { background: #FAF6EE; border-radius: 14px; padding: 10px 12px; }
+        .stat .v { font-size: 22px; font-weight: 900; }
+        .stat .k { font-size: 12px; font-weight: 700; color: var(--muted); }
+
+        .goal-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 700; font-size: 14px; }
+
+        .goal-row input {
+            width: 64px;
+            border: 2px solid var(--line);
+            border-radius: 10px;
+            padding: 4px 8px;
+            font: inherit;
+            font-weight: 800;
+            text-align: center;
+        }
+
+        .bar { height: 12px; background: #F2ECDF; border-radius: 99px; overflow: hidden; margin: 10px 0 4px; }
+        .bar > div { height: 100%; background: linear-gradient(90deg, #7CC48A, var(--green)); border-radius: 99px; transition: width .4s; }
+        .goal-note { font-size: 13px; color: var(--muted); }
+
+        .week { display: flex; gap: 6px; align-items: flex-end; height: 90px; margin-top: 14px; }
+        .day { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+        .day .col { width: 100%; border-radius: 8px 8px 4px 4px; background: #DCEFD9; min-height: 4px; transition: height .4s; }
+        .day.today .col { background: var(--green); }
+        .day .d { font-size: 11px; font-weight: 800; color: var(--muted); }
+
+        .history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+
+        .history li {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 10px;
+            border-radius: 12px;
+            background: #FAF6EE;
+            font-size: 14px;
+        }
+
+        .history li .e { font-size: 20px; }
+        .history li .t { flex: 1; min-width: 0; }
+        .history li .t b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .history li .t small { color: var(--muted); font-weight: 700; }
+        .history li .m { font-weight: 900; }
+        .history li.fail { opacity: .6; }
+        .history li.fail .m { text-decoration: line-through; }
+        .empty { color: var(--muted); font-size: 14px; margin: 0; }
+
+        details.card summary { cursor: pointer; font-weight: 800; color: var(--muted); font-size: 14px; }
+        .row { display: flex; gap: 8px; margin-top: 10px; }
+        .row .text-in { flex: 1; }
+        .row .btn { width: auto; margin: 0; padding: 10px 16px; }
+
+        .toast {
+            position: fixed;
+            left: 50%;
+            top: 18px;
+            transform: translate(-50%, -140%);
+            background: #fff;
+            border-radius: 16px;
+            padding: 12px 18px;
+            font-weight: 800;
+            box-shadow: 0 12px 30px rgba(30, 60, 80, .2);
+            transition: transform .35s cubic-bezier(.2, 1.4, .4, 1);
+            z-index: 50;
+            max-width: calc(100vw - 32px);
+        }
+
+        .toast.show { transform: translate(-50%, 0); }
+
+        @media (max-width: 860px) {
+            body { overflow: auto; height: auto; }
+            .app { flex-direction: column; height: auto; }
+            .city-wrap { height: 58vh; flex: none; }
+            .panel { width: 100%; border-left: 0; border-top: 1px solid var(--line); padding: 16px; }
+            .brand .logo { font-size: 26px; }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app">
+        <!-- City view (Phaser) -->
+        <main class="city-wrap">
+            <div id="city"></div>
+
+            <div class="city-hud">
+                <div class="brand">
+                    <span class="logo">ASCEND</span>
+                    <span class="sub" id="citySub">Stay focused. Watch your city grow.</span>
+                </div>
+                <div class="chips">
+                    <span class="chip" id="chipPop">👥 0</span>
+                    <span class="chip" id="chipBuildings">🏗 0</span>
+                    <span class="chip" id="chipHall">🏛 Lv 1</span>
+                </div>
+            </div>
+
+            <div class="city-controls">
+                <button class="icon-btn" id="btnRecenter" title="Recenter city">⤢</button>
+            </div>
+
+            <div id="focusBanner" class="focus-banner hidden"></div>
+            <div id="tooltip" class="tooltip hidden"></div>
+        </main>
+
+        <!-- Controls & stats -->
+        <aside class="panel">
+            <section class="card timer-card">
+                <div class="ring-wrap">
+                    <svg class="ring" viewBox="0 0 200 200">
+                        <circle class="ring-bg" cx="100" cy="100" r="88" />
+                        <circle class="ring-fg" id="ringFg" cx="100" cy="100" r="88" />
+                    </svg>
+                    <div class="ring-center">
+                        <div class="build-icon" id="buildIcon">🏠</div>
+                        <div class="time" id="timeText">25:00</div>
+                        <div class="build-name" id="buildName">Cottage</div>
+                    </div>
+                </div>
+
+                <div id="setup">
+                    <label class="lbl" for="dur">Focus length <span id="durLabel">25 min</span></label>
+                    <input type="range" id="dur" min="10" max="120" step="5" value="25">
+                    <div class="tiers" id="tiers"></div>
+
+                    <input class="text-in" id="tag" list="tagList" maxlength="24"
+                        placeholder="What are you studying? (optional)">
+                    <datalist id="tagList"></datalist>
+
+                    <label class="toggle">
+                        <input type="checkbox" id="strict" checked>
+                        <span><b>Deep focus</b>: if you leave this tab for more than 10 seconds, the building
+                            collapses into ruins.</span>
+                    </label>
+                </div>
+
+                <button class="btn primary" id="btnStart">Start building</button>
+                <p class="hint" id="hint"></p>
+                <p class="bank hidden" id="bankNote"></p>
+            </section>
+
+            <section class="card">
+                <h3>Progress</h3>
+                <div class="stats">
+                    <div class="stat"><div class="v" id="stToday">0m</div><div class="k">Today</div></div>
+                    <div class="stat"><div class="v" id="stWeek">0m</div><div class="k">This week</div></div>
+                    <div class="stat"><div class="v" id="stLife">0h</div><div class="k">Lifetime</div></div>
+                    <div class="stat"><div class="v" id="stStreak">0</div><div class="k">Day streak 🔥</div></div>
+                </div>
+            </section>
+
+            <section class="card">
+                <div class="goal-row">
+                    <span>Weekly goal</span>
+                    <span><input type="number" id="goal" min="1" max="168" value="10"> hrs</span>
+                </div>
+                <div class="bar"><div id="goalBar" style="width:0%"></div></div>
+                <div class="goal-note" id="goalNote"></div>
+                <div class="week" id="week"></div>
+            </section>
+
+            <section class="card">
+                <h3>Recent sessions</h3>
+                <ul class="history" id="history"></ul>
+            </section>
+
+            <details class="card">
+                <summary>Log time manually / settings</summary>
+                <div class="row">
+                    <input class="text-in" type="number" id="manualMin" min="5" max="600" step="5" value="30"
+                        aria-label="Minutes studied">
+                    <button class="btn ghost" id="btnManual">Log minutes</button>
+                </div>
+                <p class="hint">Studied away from ASCEND? Log it here. Your city still grows.</p>
+                <button class="btn danger small" id="btnReset">Reset city</button>
+            </details>
+        </aside>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <!-- Shown when a session finishes: pick what to build -->
+    <div class="modal hidden" id="chooser" role="dialog" aria-modal="true" aria-labelledby="chooserTitle">
+        <div class="modal-card">
+            <h2 id="chooserTitle">🎉 Build complete! What goes here?</h2>
+            <div class="budget" id="chooserBudget"></div>
+            <p id="chooserSub"></p>
+            <div class="choices" id="choices"></div>
+            <div class="chooser-foot">
+                <button class="btn ghost" id="btnDone">Done</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- First visit: welcome + weekly goal -->
+    <div class="onboard hidden" id="onboard" role="dialog" aria-modal="true" aria-labelledby="obTitle">
+        <div class="ob-card">
+            <section id="obStep1">
+                <div class="ob-art">🏝️</div>
+                <h1 id="obTitle">Welcome to <span>ASCEND</span></h1>
+                <p class="ob-tag">Focus on your studies and watch your city grow, one session at a time.</p>
+                <label for="obName">What should we call you?</label>
+                <input class="text-in" id="obName" maxlength="24" placeholder="Your name" autocomplete="given-name">
+                <button class="btn primary" id="obNext" disabled>Next</button>
+            </section>
+
+            <section id="obStep2" class="hidden">
+                <div class="ob-art">🎯</div>
+                <h1 id="obHello">Nice to meet you!</h1>
+                <p class="ob-tag">How many hours do you want to study each week?</p>
+                <div class="ob-goal">
+                    <input class="text-in" type="number" id="obGoal" min="1" max="168" step="1" value="10"
+                        aria-label="Weekly study goal in hours">
+                    <span>hours / week</span>
+                </div>
+                <p class="ob-err hidden" id="obErr">Enter a whole number from 1 to 168.</p>
+                <div class="ob-row">
+                    <button class="btn ghost" id="obBack">Back</button>
+                    <button class="btn primary" id="obStart">Start</button>
+                </div>
+            </section>
+
+            <div class="ob-steps"><i id="obDot1" class="on"></i><i id="obDot2"></i></div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>
+
+    <script>
+        /* =========================================================
+           CONSTANTS
+           ========================================================= */
+        const HW = 48;            // half tile width  (isometric 2:1)
+        const HH = 24;            // half tile height
+        const THICK = 18;         // island cliff thickness
+        const GRACE_MS = 10000;   // how long you may leave the tab in deep focus mode
+        const CANCEL_MS = 10000;  // free cancel window at the start of a session
+        const STORE_KEY = "ascend.v4";
+        const OLD_KEYS = ["ascend.v3", "ascend.v2"]; // older saves we can migrate from
+        const SAVE_VERSION = 4;
+        const MAX_HALL = 10;      // highest Town Hall level (one level per 10 focus hours)
+        const MAX_RADIUS = 16;    // the island never grows bigger than this
+
+        // The four grid directions: up (N), down (S), left (W), right (E) in (dr, dc) steps
+        const DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+
+        // Everything you can build.
+        //   min:    the building's cost in focus minutes
+        //   unlock: { hours: N } = N lifetime focus hours, { hall: N } = Town Hall level N
+        //   pop:    residents who live there (public buildings have none)
+        //   size:   2 means the building covers 2x2 tiles
+        const TYPES = {
+            grove:      { name: "Grove",            icon: "🌳", min: 10, height: 34,  pop: 0 },
+            park:       { name: "Park",             icon: "🌷", min: 15, height: 34,  pop: 0,  unlock: { hours: 2 } },
+            fountain:   { name: "Fountain",         icon: "⛲", min: 15, height: 40,  pop: 0,  unlock: { hours: 5 } },
+            house:      { name: "Cottage",          icon: "🏠", min: 20, height: 62,  pop: 4 },
+            basketball: { name: "Basketball court", icon: "🏀", min: 20, height: 34,  pop: 0,  unlock: { hours: 3 } },
+            tennis:     { name: "Tennis court",     icon: "🎾", min: 25, height: 30,  pop: 0,  unlock: { hours: 6 } },
+            market:     { name: "Market",           icon: "🧺", min: 30, height: 44,  pop: 2,  unlock: { hours: 8 } },
+            shop:       { name: "Café",             icon: "☕", min: 35, height: 56,  pop: 2 },
+            school:     { name: "School",           icon: "🏫", min: 45, height: 80,  pop: 0,  unlock: { hall: 2 } },
+            apartment:  { name: "Apartments",       icon: "🏢", min: 50, height: 120, pop: 24 },
+            library:    { name: "Library",          icon: "📚", min: 60, height: 80,  pop: 0,  unlock: { hall: 3 } },
+            hospital:   { name: "Hospital",         icon: "🏥", min: 70, height: 96,  pop: 0,  unlock: { hall: 3 } },
+            tower:      { name: "Tower",            icon: "🏙️", min: 75, height: 195, pop: 60 },
+            stadium:    { name: "Stadium",          icon: "🏟️", min: 90, height: 70,  pop: 0,  unlock: { hall: 4 }, size: 2 },
+            ruin:       { name: "Ruins",            icon: "🪨", min: 0,  height: 24,  pop: 0 }
+        };
+        // Every buildable type, from cheapest to most expensive
+        const BUILD_ORDER = ["grove", "park", "fountain", "house", "basketball", "tennis", "market", "shop",
+                             "school", "apartment", "library", "hospital", "tower", "stadium"];
+
+        // Soft Tildown-style pastel palette
+        const WALLS = [0xF6E7CB, 0xF3D9D2, 0xDDEBD8, 0xE5E0F3, 0xFBE8B8];
+        const ROOFS = [0xE07A5F, 0x5B8DD6, 0x6FAF73, 0xC46BAE, 0xE0A24A];
+        const APT_WALLS = [0xD9DFE8, 0xEBD8C6, 0xCFE0D6, 0xE6D9EE, 0xF1E3C2];
+        const HALL_ROOFS = [0xC65B50, 0x4287F5, 0x8E6CD1, 0xE0A24A, 0x2FA38A,   // levels 1-5
+                            0xD9608F, 0x3FA7B5, 0xB0703C, 0x6C7BD9, 0xD4AF37];  // levels 6-10
+        const WIN = 0xA7DDF2, WIN_R = 0x7FBCD8, WIN_LIT = 0xFFE29A, DOOR = 0x8A5A44;
+
+        /* =========================================================
+           STATE (localStorage)
+           ========================================================= */
+        let state = loadState();
+        let city = null; // Phaser scene once ready
+
+        function defaultState() {
+            return {
+                sessions: [],     // {date, minutes, tag, ok, type, manual?, legacy?}
+                buildings: [],    // {id, type, dr, dc, minutes, tag, date, variant, size?}
+                weeklyGoal: 10,
+                strict: true,
+                duration: 25,
+                tag: "",
+                active: null,     // running focus session
+                pendingBuild: null, // finished session whose minutes are being spent on buildings
+                bankedMinutes: 0,   // leftover minutes, added to your next session or log
+                userName: "",       // from onboarding
+                onboarded: false,   // false = show the welcome pages
+                nextId: 1,
+                version: SAVE_VERSION,
+                roadSeed: newSeed(),  // drives all the randomness in the road layout
+                roads: {},            // { "dr,dc": "road" | "path" }
+                roadRadius: 0         // roads have been generated out to this ring
+            };
+        }
+
+        function loadState() {
+            // Try the current save first, then older versions (which we migrate step by step)
+            for (const key of [STORE_KEY, ...OLD_KEYS]) {
+                try {
+                    const raw = localStorage.getItem(key);
+                    if (!raw) continue;
+                    const s = Object.assign(defaultState(), JSON.parse(raw));
+                    if (key === "ascend.v2") migrateFromV2(s);  // v2 -> v3
+                    if (key !== STORE_KEY) migrateToV4(s);      // v3 -> v4
+                    return s;
+                } catch (e) { /* try the next one */ }
+            }
+
+            const s = defaultState();
+
+            // Carry over progress from the first ASCEND prototype (studyHours / houseLevel keys)
+            let legacyHours = 0;
+            try {
+                const houseLevel = Number(localStorage.getItem("houseLevel")) || 1;
+                const studyHours = Number(localStorage.getItem("studyHours")) || 0;
+                legacyHours = Number(localStorage.getItem("totalStudyHours"))
+                    || ((houseLevel - 1) * 10 + studyHours);
+            } catch (e) { }
+
+            if (legacyHours > 0) {
+                const now = new Date().toISOString();
+                s.sessions.push({ date: now, minutes: legacyHours * 60, tag: "Earlier study", ok: true, type: "house", legacy: true });
+                for (let i = 0; i < Math.min(legacyHours, 40); i++) {
+                    const tile = pickTile(s);
+                    s.buildings.push({
+                        id: s.nextId++, type: i % 4 === 3 ? "apartment" : "house",
+                        dr: tile.dr, dc: tile.dc, minutes: 60, tag: "Earlier study", date: now, variant: i % 5
+                    });
+                }
+            }
+            return s;
+        }
+
+        let lastSave = 0;
+        function save() {
+            lastSave = Date.now();
+            try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { }
+        }
+
+        // Turn a version-2 save (fixed cross-shaped roads) into a version-3 save.
+        // The old cross becomes the first saved roads, so the city looks the same.
+        function migrateFromV2(s) {
+            // Work out the island size the old code would have used
+            const capacity = k => (2 * k + 1) ** 2 - (4 * k + 1);
+            const need = s.buildings.length + (s.active ? 1 : 0) + 2;
+            let k = 1;
+            while (capacity(k) < need && k < 12) k++;
+            k = Math.max(k, maxBuildingRing(s));
+
+            s.roads = {};
+            const used = occupiedSet(s);
+            for (let i = 1; i <= k; i++) {
+                for (const [a, b] of DIRS) {
+                    const key = keyOf(a * i, b * i);
+                    if (!used.has(key)) s.roads[key] = "road";
+                }
+            }
+            s.roadRadius = k;
+
+            // Old buildings that didn't sit next to the cross get a walkway to it
+            for (const b of [...s.buildings].sort((x, y) => x.id - y.id)) addWalkway(s, used, footprint(b), k);
+            if (s.active) addWalkway(s, used, [[s.active.dr, s.active.dc]], k);
+            s.version = 3;
+        }
+
+        // Version 4 added onboarding (name), banked minutes and a minute budget in the picker.
+        // Old saves see onboarding once; their weekly goal is kept and pre-filled.
+        function migrateToV4(s) {
+            s.onboarded = false;
+            s.userName = s.userName || "";
+            s.bankedMinutes = s.bankedMinutes || 0;
+            if (s.pendingBuild && s.pendingBuild.budget == null) {
+                s.pendingBuild.budget = s.pendingBuild.minutes;
+            }
+            s.version = SAVE_VERSION;
+        }
+
+        /* =========================================================
+           CITY GRID + ROAD NETWORK
+           Tiles are addressed by (dr, dc) offsets from the town hall.
+           "Ring" r is the square of tiles exactly r steps from the hall.
+           Roads are stored in state.roads and grow outward one ring at a time.
+           ========================================================= */
+        function keyOf(dr, dc) { return dr + "," + dc; }
+        function ringOf(dr, dc) { return Math.max(Math.abs(dr), Math.abs(dc)); }
+        function isHall(dr, dc) { return dr === 0 && dc === 0; }
+        function iso(dr, dc) { return { x: (dc - dr) * HW, y: (dc + dr) * HH }; }
+
+        // A tiny random number generator that always gives the same numbers for the same seed
+        // (an algorithm called "mulberry32"). Math.random() can't do that.
+        function seededRandom(seed) {
+            let a = seed >>> 0;
+            return function () {
+                a = (a + 0x6D2B79F5) >>> 0;
+                let t = a;
+                t = Math.imul(t ^ (t >>> 15), t | 1);
+                t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
+        }
+        function newSeed() { return Math.floor(Math.random() * 2147483647); }
+
+        function roadAt(s, dr, dc) { return s.roads[keyOf(dr, dc)] || null; }                  // "road", "path" or null
+        function isStreet(s, dr, dc) { return isHall(dr, dc) || roadAt(s, dr, dc) === "road"; }  // street or town square
+        function isNetwork(s, dr, dc) { return isHall(dr, dc) || !!roadAt(s, dr, dc); }        // street, walkway or square
+        function touchesNetwork(s, dr, dc) { return DIRS.some(([a, b]) => isNetwork(s, dr + a, dc + b)); }
+
+        // The tiles a building covers (4 tiles for a 2x2 building, anchored at its back corner)
+        function footprint(b) {
+            if ((b.size || 1) === 1) return [[b.dr, b.dc]];
+            return [[b.dr, b.dc], [b.dr + 1, b.dc], [b.dr, b.dc + 1], [b.dr + 1, b.dc + 1]];
+        }
+        // The construction site to draw: a running session, or a finished one whose
+        // site tile hasn't been built on yet
+        function currentSite() {
+            if (state.active) return state.active;
+            const pb = state.pendingBuild;
+            return pb && !pb.siteUsed ? pb : null;
+        }
+
+        function centerOf(b) {
+            const half = ((b.size || 1) - 1) / 2;
+            return { dr: b.dr + half, dc: b.dc + half };
+        }
+
+        // Every tile that has a building, the construction site, or a site waiting for a choice
+        function occupiedSet(s) {
+            const used = new Set();
+            for (const b of s.buildings) for (const [r, c] of footprint(b)) used.add(keyOf(r, c));
+            if (s.active) used.add(keyOf(s.active.dr, s.active.dc));
+            if (s.pendingBuild && !s.pendingBuild.siteUsed) used.add(keyOf(s.pendingBuild.dr, s.pendingBuild.dc));
+            return used;
+        }
+
+        function maxBuildingRing(s) {
+            let m = 0;
+            for (const b of s.buildings) for (const [r, c] of footprint(b)) m = Math.max(m, ringOf(r, c));
+            if (s.active) m = Math.max(m, ringOf(s.active.dr, s.active.dc));
+            if (s.pendingBuild) m = Math.max(m, ringOf(s.pendingBuild.dr, s.pendingBuild.dc));
+            return m;
+        }
+
+        // Empty grass inside ring k: not the hall, not a road/walkway, no building
+        function isFree(s, used, dr, dc, k) {
+            return ringOf(dr, dc) <= k && !isHall(dr, dc) && !roadAt(s, dr, dc) && !used.has(keyOf(dr, dc));
+        }
+
+        // Would filling (dr, dc) complete a 2x2 square where test() is true on every tile?
+        // We use this to stop roads from forming big paved blocks.
+        function makesBlock(dr, dc, test) {
+            for (const [oa, ob] of [[-1, -1], [-1, 0], [0, -1], [0, 0]]) {
+                let all = true;
+                for (const [ea, eb] of [[0, 0], [0, 1], [1, 0], [1, 1]]) {
+                    const r = dr + oa + ea, c = dc + ob + eb;
+                    if (r === dr && c === dc) continue;
+                    if (!test(r, c)) { all = false; break; }
+                }
+                if (all) return true;
+            }
+            return false;
+        }
+
+        // A road tile with streets on exactly two opposite sides (a plain straight piece)
+        function isStraightPiece(s, dr, dc) {
+            if (isHall(dr, dc)) return false;
+            const [n, so, w, e] = DIRS.map(([a, b]) => isStreet(s, dr + a, dc + b));
+            return (n && so && !w && !e) || (w && e && !n && !so);
+        }
+
+        // Lay a walkway from the given tiles to the nearest street/walkway, using the
+        // shortest route over empty grass (a "breadth-first search").
+        // Returns false if there was no route (or none within maxLen tiles).
+        // `goal` decides what counts as arriving (by default: any street, walkway or the square).
+        function addWalkway(s, used, cells, k, maxLen = Infinity, goal = touchesNetwork) {
+            if (cells.some(([r, c]) => touchesNetwork(s, r, c))) return true; // already connected
+            const inCells = new Set(cells.map(([r, c]) => keyOf(r, c)));
+            const cameFrom = new Map();   // tile -> the tile we reached it from
+            const queue = [];
+            const visit = (r, c, from, len) => {
+                const key = keyOf(r, c);
+                if (inCells.has(key) || cameFrom.has(key) || !isFree(s, used, r, c, k)) return;
+                cameFrom.set(key, from);
+                queue.push([r, c, len]);
+            };
+            for (const [r, c] of cells) for (const [a, b] of DIRS) visit(r + a, c + b, null, 1);
+
+            while (queue.length) {
+                const [r, c, len] = queue.shift();
+                if (goal(s, r, c)) {
+                    // Found the network: walk back along the route, paving it as a walkway
+                    for (let key = keyOf(r, c); key; key = cameFrom.get(key)) s.roads[key] = "path";
+                    return true;
+                }
+                if (len < maxLen) for (const [a, b] of DIRS) visit(r + a, c + b, keyOf(r, c), len + 1);
+            }
+            return false;
+        }
+
+        // Generate the roads for ring r (the new outer edge of the island)
+        function growRing(s, r, used) {
+            const rand = seededRandom(s.roadSeed + r * 7919); // same seed + same ring = same choices
+            const canRoad = (dr, dc) => isFree(s, used, dr, dc, r) && !makesBlock(dr, dc, (a, b) => isStreet(s, a, b));
+            const setRoad = (dr, dc) => { s.roads[keyOf(dr, dc)] = "road"; };
+
+            // 1. Find every street end that points into the new ring
+            const tips = [];
+            const inner = r - 1;
+            for (let dr = -inner; dr <= inner; dr++) {
+                for (let dc = -inner; dc <= inner; dc++) {
+                    if (ringOf(dr, dc) !== inner || !isStreet(s, dr, dc)) continue;
+                    for (const [da, db] of DIRS) {
+                        if (ringOf(dr + da, dc + db) !== r) continue;
+                        tips.push({
+                            dr: dr + da, dc: dc + db, da, db,
+                            straight: isHall(dr, dc) || isStreet(s, dr - da, dc - db), // keeps going the same way
+                            branch: isStraightPiece(s, dr, dc)                         // a side street off a straight road
+                        });
+                    }
+                }
+            }
+
+            // 2. Extend streets: usually straight on, sometimes a new side street
+            const added = [];
+            for (const t of tips) {
+                const chance = t.straight ? 0.8 : (t.branch ? 0.15 : 0);
+                if (rand() < chance && canRoad(t.dr, t.dc)) { setRoad(t.dr, t.dc); added.push(t); }
+            }
+            // Never let the town stop growing: make sure at least 2 streets reach the new ring
+            for (const onlyStraight of [true, false]) {
+                for (const t of tips) {
+                    if (added.length >= 2) break;
+                    if ((t.straight || !onlyStraight) && !added.includes(t) && canRoad(t.dr, t.dc)) {
+                        setRoad(t.dr, t.dc); added.push(t);
+                    }
+                }
+            }
+
+            // Lay a straight street along the ring, starting from street tile (sr, sc) and going
+            // in direction (ta, tb) for up to len new tiles. Runs shorter than 2 are undone,
+            // because a 1-tile stub looks like a zig-zag.
+            const runAlongRing = (sr, sc, ta, tb, len) => {
+                let cr = sr, cc = sc;
+                while (roadAt(s, cr + ta, cc + tb) === "road") { cr += ta; cc += tb; } // skip street that's already there
+                const run = [];
+                for (let i = 0; i < len; i++) {
+                    cr += ta; cc += tb;
+                    if (ringOf(cr, cc) !== r || !canRoad(cr, cc)) break;
+                    setRoad(cr, cc);
+                    run.push(keyOf(cr, cc));
+                }
+                if (run.length < 2) run.forEach(key => delete s.roads[key]);
+                return run.length >= 2;
+            };
+
+            // 3. Cross streets: some new street ends turn and run along the ring for 2-5 tiles
+            for (const t of [...added]) {
+                if (rand() >= 0.35) continue;
+                const sides = rand() < 0.25 ? [1, -1] : [rand() < 0.5 ? 1 : -1];
+                for (const sign of sides) {
+                    // (t.db, -t.da) is at a right angle to the street's direction
+                    runAlongRing(t.dr, t.dc, t.db * sign, -t.da * sign, 2 + Math.floor(rand() * 4));
+                }
+            }
+
+            // 4. Make sure most of the new ring is usable: keep adding cross streets until at
+            //    least 60% of its tiles are a street or sit next to one
+            const ringTiles = [];
+            for (let dr = -r; dr <= r; dr++)
+                for (let dc = -r; dc <= r; dc++)
+                    if (ringOf(dr, dc) === r) ringTiles.push([dr, dc]);
+            const coverage = () => ringTiles.filter(([a, b]) =>
+                isNetwork(s, a, b) || touchesNetwork(s, a, b) || used.has(keyOf(a, b))).length / ringTiles.length;
+            for (let tries = 0; tries < 12 && coverage() < 0.6; tries++) {
+                const streets = ringTiles.filter(([a, b]) => roadAt(s, a, b) === "road");
+                if (!streets.length) break;
+                const [sr, sc] = streets[Math.floor(rand() * streets.length)];
+                // which way does the ring run here? (corners can go either way)
+                const dirs = [];
+                if (Math.abs(sr) === r) dirs.push([0, 1], [0, -1]);
+                if (Math.abs(sc) === r) dirs.push([1, 0], [-1, 0]);
+                const [ta, tb] = dirs[Math.floor(rand() * dirs.length)];
+                runAlongRing(sr, sc, ta, tb, 2 + Math.floor(rand() * 4));
+            }
+
+            // 5. Walkways: now and then a grass tile that doesn't touch a street gets a short
+            //    footpath (1-2 tiles) leading straight to a street, between the buildings.
+            const touchesStreet = (s2, a, b) => DIRS.some(([x, y]) => isStreet(s2, a + x, b + y));
+            for (let dr = -r; dr <= r; dr++) {
+                for (let dc = -r; dc <= r; dc++) {
+                    if (ringOf(dr, dc) !== r || !isFree(s, used, dr, dc, r) || touchesNetwork(s, dr, dc)) continue;
+                    if (rand() < 0.25) addWalkway(s, used, [[dr, dc]], r, 2, touchesStreet);
+                }
+            }
+        }
+
+        // Make sure roads exist out to ring k. Inner rings are never changed.
+        function growRoadsTo(s, k) {
+            if (k <= s.roadRadius) return false;
+            const used = occupiedSet(s);
+            for (let r = s.roadRadius + 1; r <= k; r++) growRing(s, r, used);
+            s.roadRadius = k;
+            return true;
+        }
+
+        // Empty tiles that touch a street or walkway: the places a new building can go
+        function freeLots(s) {
+            const k = s.roadRadius, used = occupiedSet(s), lots = [];
+            for (let dr = -k; dr <= k; dr++)
+                for (let dc = -k; dc <= k; dc++)
+                    if (isFree(s, used, dr, dc, k) && touchesNetwork(s, dr, dc)) lots.push({ dr, dc });
+            return lots;
+        }
+
+        // Grow the island (and its roads) until there are at least 2 spare lots.
+        // Returns true if anything changed, so the caller knows to save.
+        function ensureGrid(s) {
+            let changed = growRoadsTo(s, Math.max(1, maxBuildingRing(s)));
+            while (freeLots(s).length < 2 && s.roadRadius < MAX_RADIUS) {
+                changed = growRoadsTo(s, s.roadRadius + 1) || changed;
+            }
+            return changed;
+        }
+
+        // Pick the lot for the next building: close to the centre, beside a street or walkway
+        function pickTile(s) {
+            ensureGrid(s);
+            let best = null, bestScore = Infinity;
+            for (const t of freeLots(s)) {
+                const byStreet = DIRS.some(([a, b]) => isStreet(s, t.dr + a, t.dc + b));
+                const score = ringOf(t.dr, t.dc) * 10 - (byStreet ? 3 : 0) + Math.random() * 5;
+                if (score < bestScore) { bestScore = score; best = t; }
+            }
+            return best; // null only if the island is completely full
+        }
+
+        // Find a free 2x2 spot beside a street, as close as possible to `near`
+        function findLot2(s, near) {
+            for (let tries = 0; tries < 3; tries++) {
+                const k = s.roadRadius, used = occupiedSet(s);
+                let best = null, bestScore = Infinity;
+                for (let dr = -k; dr < k; dr++) {
+                    for (let dc = -k; dc < k; dc++) {
+                        const cells = footprint({ dr, dc, size: 2 });
+                        if (!cells.every(([r, c]) => isFree(s, used, r, c, k))) continue;
+                        if (!cells.some(([r, c]) => touchesNetwork(s, r, c))) continue;
+                        const score = Math.abs(dr + 0.5 - near.dr) + Math.abs(dc + 0.5 - near.dc);
+                        if (score < bestScore) { bestScore = score; best = { dr, dc }; }
+                    }
+                }
+                if (best) return best;
+                if (s.roadRadius >= MAX_RADIUS) break;
+                growRoadsTo(s, s.roadRadius + 1); // no room: grow the island a ring and look again
+            }
+            return null;
+        }
+
+        /* =========================================================
+           STATS
+           ========================================================= */
+        function dayKey(d) {
+            const x = new Date(d);
+            return x.getFullYear() + "-" + x.getMonth() + "-" + x.getDate();
+        }
+
+        function startOfWeek(now) {
+            const d = new Date(now);
+            d.setHours(0, 0, 0, 0);
+            d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); // Monday
+            return d;
+        }
+
+        function computeStats() {
+            const now = new Date();
+            const ok = state.sessions.filter(s => s.ok);
+            const dated = ok.filter(s => !s.legacy);
+            const todayKey = dayKey(now);
+            const weekStart = startOfWeek(now);
+
+            const lifetime = ok.reduce((a, s) => a + s.minutes, 0);
+            const today = dated.filter(s => dayKey(s.date) === todayKey).reduce((a, s) => a + s.minutes, 0);
+            const weekDays = [0, 0, 0, 0, 0, 0, 0];
+            for (const s of dated) {
+                const d = new Date(s.date);
+                if (d >= weekStart) weekDays[(d.getDay() + 6) % 7] += s.minutes;
+            }
+            const week = weekDays.reduce((a, b) => a + b, 0);
+
+            const days = new Set(dated.map(s => dayKey(s.date)));
+            let streak = 0;
+            const check = new Date(now);
+            if (!days.has(dayKey(check))) check.setDate(check.getDate() - 1);
+            while (days.has(dayKey(check))) { streak++; check.setDate(check.getDate() - 1); }
+
+            return { lifetime, today, week, weekDays, streak };
+        }
+
+        function hallLevel() {
+            const hours = computeStats().lifetime / 60;
+            return Math.min(MAX_HALL, 1 + Math.floor(hours / 10)); // upgrades every 10 hours, like the original house
+        }
+
+        /* =========================================================
+           UNLOCKS
+           ========================================================= */
+        // Everything the unlock rules look at, worked out once
+        function unlockInfo() {
+            const hours = computeStats().lifetime / 60;
+            return { hours, hall: Math.min(MAX_HALL, 1 + Math.floor(hours / 10)) };
+        }
+
+        function isUnlocked(key, info) {
+            const u = TYPES[key].unlock;
+            if (!u) return true;
+            if (u.hours) return info.hours >= u.hours;
+            return info.hall >= u.hall;
+        }
+
+        function unlockText(key) {
+            const u = TYPES[key].unlock;
+            if (!u) return "Unlocked";
+            if (u.hours) return `Unlocks after ${u.hours}h of lifetime focus`;
+            return `Unlocks at Town Hall Lv ${u.hall} (${(u.hall - 1) * 10}h of focus)`;
+        }
+
+        function shortUnlockText(key) {
+            const u = TYPES[key].unlock;
+            return u.hours ? u.hours + "h" : "Lv " + u.hall;
+        }
+
+        // "ok" = you can build it, "locked" = not unlocked yet, "short" = not enough minutes
+        function buildStatus(key, minutes, info) {
+            if (!isUnlocked(key, info)) return "locked";
+            if (minutes < TYPES[key].min) return "short";
+            return "ok";
+        }
+
+        // Price of the cheapest building you have unlocked (below this, minutes get banked)
+        function cheapestCost(info) {
+            return Math.min(...BUILD_ORDER.filter(k => isUnlocked(k, info)).map(k => TYPES[k].min));
+        }
+
+        // The biggest single building m minutes can buy (used for the construction-site preview)
+        function typeForMinutes(m, info = unlockInfo()) {
+            let best = "grove";
+            for (const key of BUILD_ORDER) if (buildStatus(key, m, info) === "ok") best = key;
+            return best;
+        }
+
+        function fmtMin(m) {
+            m = Math.round(m);
+            if (m < 60) return m + "m";
+            const h = Math.floor(m / 60), r = m % 60;
+            return r ? `${h}h ${r}m` : `${h}h`;
+        }
+
+        function fmtClock(ms) {
+            const total = Math.max(0, Math.ceil(ms / 1000));
+            const m = Math.floor(total / 60), s = total % 60;
+            return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+        }
+
+        function fmtDate(iso) {
+            const d = new Date(iso);
+            return d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " · "
+                + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+        }
+
+        /* =========================================================
+           DRAWING HELPERS (isometric primitives)
+           ========================================================= */
+        const P = (x, y) => ({ x, y });
+
+        function poly(g, color, pts, a = 1) {
+            g.fillStyle(color, a);
+            g.fillPoints(pts, true);
+        }
+
+        function shade(c, f) {
+            const r = Math.min(255, Math.round(((c >> 16) & 255) * f));
+            const gg = Math.min(255, Math.round(((c >> 8) & 255) * f));
+            const b = Math.min(255, Math.round((c & 255) * f));
+            return (r << 16) | (gg << 8) | b;
+        }
+
+        // Box standing on the ground diamond centred at (cx, cy)
+        function box(g, cx, cy, hw, h, top, left, right) {
+            const hh = hw / 2;
+            poly(g, left, [P(cx - hw, cy), P(cx, cy + hh), P(cx, cy + hh - h), P(cx - hw, cy - h)]);
+            poly(g, right, [P(cx, cy + hh), P(cx + hw, cy), P(cx + hw, cy - h), P(cx, cy + hh - h)]);
+            poly(g, top, [P(cx, cy - hh - h), P(cx + hw, cy - h), P(cx, cy + hh - h), P(cx - hw, cy - h)]);
+        }
+
+        // Pyramid roof whose base diamond is centred at (cx, cy)
+        function pyramid(g, cx, cy, hw, rh, left, right) {
+            const hh = hw / 2, apex = P(cx, cy - rh);
+            poly(g, left, [P(cx - hw, cy), P(cx, cy + hh), apex]);
+            poly(g, right, [P(cx, cy + hh), P(cx + hw, cy), apex]);
+        }
+
+        // Rectangles painted onto the left / right wall of a box (windows, doors)
+        function faceL(g, cx, cy, hw, t, z, w, h, color) {
+            const x0 = cx - hw + t * hw, y0 = cy + t * hw / 2 - z;
+            poly(g, color, [P(x0, y0), P(x0 + w, y0 + w / 2), P(x0 + w, y0 + w / 2 - h), P(x0, y0 - h)]);
+        }
+
+        function faceR(g, cx, cy, hw, t, z, w, h, color) {
+            const x0 = cx + t * hw, y0 = cy + hw / 2 - t * hw / 2 - z;
+            poly(g, color, [P(x0, y0), P(x0 + w, y0 - w / 2), P(x0 + w, y0 - w / 2 - h), P(x0, y0 - h)]);
+        }
+
+        function groundShadow(g, hw, a = 0.13) {
+            poly(g, 0x23452E, [P(-hw + 6, 3), P(6, hw / 2 + 5), P(hw + 12, 3), P(12, -hw / 2 + 1)], a);
+        }
+
+        function drawTree(g, x, y, s = 1, color = 0x5FA35A, pine = false) {
+            g.fillStyle(0x1F3D26, 0.14);
+            g.fillEllipse(x + 4 * s, y + 1, 20 * s, 8 * s);
+            g.fillStyle(0x8A5A3C, 1);
+            g.fillRect(x - 1.5 * s, y - 9 * s, 3 * s, 9 * s);
+            if (pine) {
+                poly(g, shade(color, 0.85), [P(x, y - 34 * s), P(x - 9 * s, y - 7 * s), P(x + 9 * s, y - 7 * s)]);
+                poly(g, color, [P(x, y - 34 * s), P(x - 9 * s, y - 7 * s), P(x, y - 9 * s)]);
+            } else {
+                g.fillStyle(shade(color, 0.88), 1);
+                g.fillCircle(x + 1 * s, y - 15 * s, 9.5 * s);
+                g.fillStyle(color, 1);
+                g.fillCircle(x - 1 * s, y - 16 * s, 8.5 * s);
+                g.fillStyle(shade(color, 1.18), 1);
+                g.fillCircle(x - 3.5 * s, y - 19 * s, 4.5 * s);
+            }
+        }
+
+        function hash(a, b) {
+            const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+            return s - Math.floor(s);
+        }
+
+        /* =========================================================
+           BUILDINGS
+           ========================================================= */
+        function drawHouse(g, v = 0) {
+            const walls = WALLS[v % 5], roof = ROOFS[v % 5];
+            groundShadow(g, 30);
+            box(g, 0, 0, 26, 26, walls, walls, shade(walls, 0.84));
+
+            faceL(g, 0, 0, 26, 0.12, 9, 7, 8, WIN);
+            faceL(g, 0, 0, 26, 0.6, 0, 7, 14, DOOR);
+            faceR(g, 0, 0, 26, 0.18, 9, 7, 8, WIN_R);
+            faceR(g, 0, 0, 26, 0.6, 9, 7, 8, WIN_R);
+
+            box(g, 10, -28, 4, 24, 0xB5674F, 0xC9775D, 0xA45C46); // chimney
+            pyramid(g, 0, -26, 31, 26, roof, shade(roof, 0.76));
+
+            // little garden
+            g.fillStyle(0xF28CA0, 1); g.fillCircle(-30, 8, 2);
+            g.fillStyle(0xFFE07A, 1); g.fillCircle(-25, 11, 2);
+        }
+
+        function drawShop(g, v = 0) {
+            const walls = WALLS[(v + 2) % 5], accent = ROOFS[v % 5];
+            groundShadow(g, 30);
+            box(g, 0, 0, 28, 30, shade(walls, 0.95), walls, shade(walls, 0.84));
+            // flat roof inset
+            poly(g, shade(walls, 0.8), [P(0, -30 - 11), P(22, -30), P(0, -30 + 11), P(-22, -30)]);
+
+            faceL(g, 0, 0, 28, 0.1, 3, 18, 12, WIN);       // shop window
+            faceR(g, 0, 0, 28, 0.35, 0, 8, 15, DOOR);       // door
+            faceR(g, 0, 0, 28, 0.15, 21, 18, 6, accent);    // sign
+
+            // striped awning over the window
+            for (let i = 0; i < 6; i++) {
+                const t = 0.05 + i * 0.15, w = 0.15 * 28;
+                const x0 = -28 + t * 28, y0 = t * 14 - 20;
+                poly(g, i % 2 ? 0xFFFFFF : accent, [
+                    P(x0, y0), P(x0 + w, y0 + w / 2), P(x0 + w - 5, y0 + w / 2 + 7), P(x0 - 5, y0 + 7)
+                ]);
+            }
+
+            // outdoor table + umbrella
+            g.fillStyle(0x8A5A44, 1); g.fillRect(-38, 6, 1.5, 9);
+            poly(g, accent, [P(-37, -2), P(-46, 4), P(-28, 4)]);
+            g.fillStyle(0xFFFFFF, 1); g.fillEllipse(-37, 15, 10, 4);
+        }
+
+        function drawApartment(g, v = 0) {
+            const walls = APT_WALLS[v % 5];
+            const h = 104;
+            groundShadow(g, 34, 0.16);
+            box(g, 0, 0, 30, h, shade(walls, 0.92), walls, shade(walls, 0.8));
+            poly(g, shade(walls, 0.72), [P(0, -h - 12), P(24, -h), P(0, -h + 12), P(-24, -h)]);
+            box(g, 8, -h + 1, 7, 9, 0xB7BEC9, 0xA3ABB8, 0x8B93A1); // stair house
+
+            for (let floor = 0; floor < 5; floor++) {
+                const z = 14 + floor * 18;
+                for (let c = 0; c < 3; c++) {
+                    const t = 0.1 + c * 0.3;
+                    const lit = hash(v * 7 + floor, c) > 0.78;
+                    faceL(g, 0, 0, 30, t, z, 6, 10, lit ? WIN_LIT : WIN);
+                    faceR(g, 0, 0, 30, t, z, 6, 10, hash(c + 3, floor + v) > 0.82 ? WIN_LIT : WIN_R);
+                }
+            }
+            faceL(g, 0, 0, 30, 0.42, 0, 8, 11, DOOR);
+        }
+
+        function drawTower(g, v = 0) {
+            const glass = [0x9CC9E3, 0x8BBCD9, 0x6E9FC4];
+            groundShadow(g, 34, 0.18);
+            box(g, 0, 0, 30, 30, 0xE9E4DA, 0x5E8297, 0x4C6E82); // lobby
+            for (let i = 0; i < 4; i++) {
+                faceL(g, 0, 0, 30, 0.05 + i * 0.25, 0, 2, 30, 0xE9E4DA);
+                faceR(g, 0, 0, 30, 0.05 + i * 0.25, 0, 2, 30, 0xD8D2C6);
+            }
+            box(g, 0, -30, 24, 130, glass[0], glass[1], glass[2]);
+            for (let z = 8; z < 130; z += 11) {
+                faceL(g, 0, -30, 24, 0, z, 24, 2, 0xE9F4FA);
+                faceR(g, 0, -30, 24, 0, z, 24, 2, 0xC9DDEA);
+            }
+            box(g, 0, -160, 14, 10, 0xE9E4DA, 0xD8D2C6, 0xC4BDAF); // crown
+            g.lineStyle(2, 0x6B7280, 1);
+            g.lineBetween(0, -177, 0, -202);
+            g.fillStyle(0xFF5A4E, 1);
+            g.fillCircle(0, -203, 2.5);
+            if (v % 2) { // rooftop garden variant
+                g.fillStyle(0x7CC48A, 1);
+                g.fillEllipse(-10, -165, 8, 5);
+                g.fillEllipse(10, -165, 8, 5);
+            }
+        }
+
+        function drawGrove(g, v = 0) {
+            poly(g, 0xB9E29E, [P(0, -17), P(34, 0), P(0, 17), P(-34, 0)]);
+            poly(g, 0xE9DDC3, [P(-18, 9), P(-12, 6), P(14, 6), P(8, 9)], 0.9); // path
+            const greens = [0x5FA35A, 0x6DB462, 0x4E9A57];
+            drawTree(g, -14, -2, 1.1, greens[v % 3], v % 3 === 2);
+            drawTree(g, 12, -6, 0.95, greens[(v + 1) % 3]);
+            drawTree(g, 2, 10, 1.2, greens[(v + 2) % 3]);
+            g.fillStyle(0x9B6B47, 1); g.fillRect(16, 6, 10, 2); g.fillRect(17, 8, 1.5, 3); g.fillRect(24, 8, 1.5, 3); // bench
+            g.fillStyle(0xF28CA0, 1); g.fillCircle(-22, 6, 1.8); g.fillCircle(-4, -10, 1.8);
+            g.fillStyle(0xFFE07A, 1); g.fillCircle(-20, 9, 1.8); g.fillCircle(22, -2, 1.8);
+        }
+
+        function drawRuin(g, v = 0) {
+            poly(g, 0xCDBFA8, [P(0, -15), P(30, 0), P(0, 15), P(-30, 0)], 0.9);
+            box(g, -6, 2, 14, 12, 0xB8B2A7, 0xA39D92, 0x8C877D);
+            poly(g, 0xA39D92, [P(-20, -10), P(-14, -18), P(-10, -9)]);
+            const stones = [[12, 4, 5], [18, -2, 4], [4, 10, 3.5], [-18, 8, 3], [22, 6, 3]];
+            for (const [x, y, r] of stones) {
+                g.fillStyle(0x9C968B, 1); g.fillCircle(x, y, r);
+                g.fillStyle(0xB9B3A8, 1); g.fillCircle(x - 1, y - 1, r * 0.6);
+            }
+            g.fillStyle(0x7DB36A, 1); g.fillCircle(-24, 4, 2); g.fillCircle(8, -6, 2);
+        }
+
+        /* ----- roads and walkways ----- */
+        // Widths are measured from the middle of the tile (0.5 = the tile's edge)
+        const ROAD_STYLE = {
+            road: { edge: 0xD3C29F, surface: 0xEADDC1, outer: 0.34, inner: 0.27 },
+            path: { edge: 0xDCCDAE, surface: 0xF1E6CC, outer: 0.16, inner: 0.11 }
+        };
+
+        // How far a footpath must reach (from its tile's middle) to meet the paving next door
+        function reachToward(dr, dc) {
+            const kind = roadAt(state, dr, dc);
+            return kind && !isHall(dr, dc) ? 1 - ROAD_STYLE[kind].outer : 0.5;
+        }
+
+        // Draw one road or walkway tile. It looks at its 4 neighbours to decide whether it is
+        // a straight piece, a corner, a T-junction, a crossroads or a dead end.
+        function drawRoadTile(g, c, dr, dc, kind) {
+            const st = ROAD_STYLE[kind];
+            // lp(a, b): a point inside the tile; a runs along dr, b along dc, both from -0.5 to 0.5
+            const lp = (a, b) => P(c.x + (b - a) * HW, c.y + (a + b) * HH);
+            const rect = (col, a0, a1, b0, b1) => poly(g, col, [lp(a0, b0), lp(a0, b1), lp(a1, b1), lp(a1, b0)]);
+
+            // Which neighbours does this piece join up with?
+            const links = DIRS.filter(([a, b]) => kind === "road"
+                ? isStreet(state, dr + a, dc + b)
+                : isNetwork(state, dr + a, dc + b));
+            const straight = links.length === 2 && links[0][0] === -links[1][0] && links[0][1] === -links[1][1];
+            const junction = links.length >= 3;
+
+            // Draw the darker edge first, then the lighter surface on top
+            for (const [col, w] of [[st.edge, st.outer], [st.surface, st.inner]]) {
+                if (straight || junction) {
+                    rect(col, -w, w, -w, w);
+                } else {
+                    // corners and dead ends get a rounded middle; dead-end streets get a turning circle
+                    const r = links.length <= 1 && kind === "road" ? w * 1.2 : w, cut = r * 0.45;
+                    poly(g, col, [lp(-r, -r + cut), lp(-r + cut, -r), lp(r - cut, -r), lp(r, -r + cut),
+                                  lp(r, r - cut), lp(r - cut, r), lp(-r + cut, r), lp(-r, r - cut)]);
+                }
+                // one arm toward each joined neighbour
+                for (const [a, b] of links) {
+                    const reach = kind === "path" ? reachToward(dr + a, dc + b) : 0.5;
+                    if (a) rect(col, 0, a * reach, -w, w);
+                    else rect(col, -w, w, 0, b * reach);
+                }
+            }
+
+            if (kind !== "road") return;
+            g.lineStyle(1.5, 0xFFFFFF, 0.7);
+            if (straight) {
+                // centre-line dash
+                const [a, b] = links[0];
+                const p1 = lp(-0.2 * Math.abs(a), -0.2 * Math.abs(b)), p2 = lp(0.2 * Math.abs(a), 0.2 * Math.abs(b));
+                g.lineBetween(p1.x, p1.y, p2.x, p2.y);
+            } else if (junction) {
+                // zebra crossings on every arm of an intersection
+                for (const [a, b] of links) {
+                    for (const s of [-0.18, -0.06, 0.06, 0.18]) {
+                        const p1 = a ? lp(a * 0.36, s) : lp(s, b * 0.36);
+                        const p2 = a ? lp(a * 0.46, s) : lp(s, b * 0.46);
+                        g.lineBetween(p1.x, p1.y, p2.x, p2.y);
+                    }
+                }
+            }
+        }
+
+        // Which side of a building faces a street (or walkway)? Returns [da, db, reach] or null.
+        function entranceSide(b) {
+            if ((b.size || 1) !== 1) return null;
+            const side = DIRS.find(([a, c]) => isStreet(state, b.dr + a, b.dc + c))
+                      || DIRS.find(([a, c]) => isNetwork(state, b.dr + a, b.dc + c));
+            return side ? [side[0], side[1], reachToward(b.dr + side[0], b.dc + side[1])] : null;
+        }
+
+        // A little footpath from the middle of the tile out to the street
+        function entrancePath(g, side, color, w = 0.09) {
+            if (!side) return;
+            const [da, db, reach] = side;
+            const lp = (a, b) => P((b - a) * HW, (a + b) * HH);
+            poly(g, color, da
+                ? [lp(0, -w), lp(0, w), lp(da * reach, w), lp(da * reach, -w)]
+                : [lp(-w, 0), lp(w, 0), lp(w, db * reach), lp(-w, db * reach)]);
+        }
+
+        /* ----- newer buildings ----- */
+        function drawPark(g, v = 0, side = null) {
+            poly(g, 0xB9E29E, [P(0, -17), P(34, 0), P(0, 17), P(-34, 0)]);
+            entrancePath(g, side, 0xEFE3C8);
+            // round flower bed in the middle
+            g.fillStyle(0xEFE3C8, 1); g.fillEllipse(0, 0, 26, 13);
+            g.fillStyle(0x8CCB72, 1); g.fillEllipse(0, 0, 16, 8);
+            const fl = [0xF28CA0, 0xFFE07A, 0xFFFFFF, 0xB99AE8];
+            for (let i = 0; i < 8; i++) {
+                const ang = i / 8 * Math.PI * 2;
+                g.fillStyle(fl[(i + v) % 4], 1);
+                g.fillCircle(Math.cos(ang) * 5, Math.sin(ang) * 2.5 - 1, 1.6);
+            }
+            if (v % 2) { // pond variant
+                g.fillStyle(0x7FC4DF, 1); g.fillEllipse(-19, -1, 14, 7);
+                g.fillStyle(0xBDE6F2, 1); g.fillEllipse(-20, -2, 6, 2.5);
+            } else {
+                drawTree(g, -22, -1, 0.8, 0x6DB462);
+            }
+            drawTree(g, 0, -9, 0.85, 0x5FA35A);
+            drawTree(g, 22, -1, 0.8, 0x4E9A57);
+            g.fillStyle(0x9B6B47, 1); g.fillRect(-4, 10, 9, 2); g.fillRect(-3, 12, 1.5, 3); g.fillRect(3, 12, 1.5, 3); // bench
+        }
+
+        function drawFountain(g, v = 0, side = null) {
+            poly(g, 0xE4DCCB, [P(0, -17), P(34, 0), P(0, 17), P(-34, 0)]);
+            poly(g, 0xD9CFBB, [P(0, -13), P(27, 0), P(0, 13), P(-27, 0)]);
+            entrancePath(g, side, 0xE4DCCB);
+            // basin: stone rim with water inside
+            box(g, 0, 4, 18, 6, 0xDDD6C8, 0xC9C2B4, 0xB3AC9E);
+            poly(g, 0x8FCFE6, [P(0, -9), P(14, -2), P(0, 5), P(-14, -2)]);
+            // pedestal and top bowl
+            box(g, 0, -2, 4, 14, 0xE9E4DA, 0xD8D2C6, 0xC4BDAF);
+            box(g, 0, -16, 8, 3, 0x8FCFE6, 0xD8D2C6, 0xC4BDAF);
+            // water spray
+            g.fillStyle(0xD8F1FA, 1);
+            g.fillCircle(0, -24, 3);
+            g.fillCircle(-5, -21, 1.6); g.fillCircle(5, -21, 1.6);
+            g.fillCircle(-9, -5, 1.4); g.fillCircle(9, -5, 1.4); g.fillCircle(0, 0, 1.4);
+            // flower pots on the corners
+            const fl = [0xF28CA0, 0xFFE07A, 0xB99AE8];
+            for (const [x, y] of [[-27, 0], [27, 0]]) {
+                g.fillStyle(0xC98B5C, 1); g.fillRect(x - 3, y - 3, 6, 5);
+                g.fillStyle(fl[v % 3], 1); g.fillCircle(x, y - 5, 3);
+            }
+        }
+
+        function drawMarket(g, v = 0) {
+            poly(g, 0xE8DCC2, [P(0, -17), P(34, 0), P(0, 17), P(-34, 0)]);
+            const stall = (x, y, color) => {
+                box(g, x, y, 10, 8, 0xC9A27A, 0xB98D63, 0xA27A53); // counter
+                const fruit = [0xE25B4B, 0xF2C14E, 0x7CC46A];
+                for (let i = 0; i < 3; i++) { g.fillStyle(fruit[(i + v) % 3], 1); g.fillCircle(x - 4 + i * 4, y - 9, 2); }
+                g.lineStyle(1.5, 0x8A5A44, 1);
+                g.lineBetween(x - 10, y, x - 10, y - 22);
+                g.lineBetween(x + 10, y, x + 10, y - 22);
+                g.lineBetween(x, y + 5, x, y - 17);
+                pyramid(g, x, y - 22, 13, 9, color, 0xFFFFFF); // two-tone striped canopy
+            };
+            // back stall first, front stalls last so they overlap correctly
+            stall(0, -7, ROOFS[v % 5]);
+            stall(-15, 3, ROOFS[(v + 1) % 5]);
+            stall(15, 3, ROOFS[(v + 3) % 5]);
+            // crate of apples
+            box(g, 0, 13, 4, 4, 0xD9B98C, 0xC8A677, 0xB08E60);
+            g.fillStyle(0xE25B4B, 1); g.fillCircle(-1, 8, 1.5); g.fillCircle(2, 9, 1.5);
+        }
+
+        function drawSchool(g, v = 0) {
+            const walls = WALLS[(v + 1) % 5], roof = ROOFS[(v + 1) % 5];
+            groundShadow(g, 34);
+            box(g, 0, 0, 30, 34, shade(walls, 0.95), walls, shade(walls, 0.84));
+            poly(g, shade(walls, 0.8), [P(0, -34 - 12), P(24, -34), P(0, -34 + 12), P(-24, -34)]); // flat roof
+
+            // two rows of windows and a front door
+            for (const t of [0.08, 0.72]) faceL(g, 0, 0, 30, t, 8, 6, 8, WIN);
+            for (const t of [0.08, 0.3, 0.52, 0.74]) faceL(g, 0, 0, 30, t, 21, 6, 8, WIN);
+            faceL(g, 0, 0, 30, 0.4, 0, 8, 14, DOOR);
+            for (const t of [0.1, 0.4, 0.7]) { faceR(g, 0, 0, 30, t, 8, 6, 8, WIN_R); faceR(g, 0, 0, 30, t, 21, 6, 8, WIN_R); }
+
+            // bell tower
+            box(g, 0, -34, 9, 16, walls, shade(walls, 0.95), shade(walls, 0.82));
+            faceL(g, 0, -34, 9, 0.2, 5, 5, 7, 0x6B5844);
+            g.fillStyle(0xE9B949, 1); g.fillCircle(-4.5, -42, 2);
+            pyramid(g, 0, -50, 11, 12, roof, shade(roof, 0.76));
+
+            // flag
+            g.lineStyle(1.5, 0x6B7280, 1);
+            g.lineBetween(0, -62, 0, -76);
+            poly(g, 0x5B8DD6, [P(0, -76), P(10, -73), P(0, -70)]);
+        }
+
+        function drawLibrary(g, v = 0) {
+            const stone = 0xEEE6D6, roof = ROOFS[(v + 3) % 5];
+            groundShadow(g, 34, 0.15);
+            box(g, 0, 3, 34, 4, 0xE4DCCB, 0xD3C9B4, 0xC2B79F);   // steps
+            box(g, 0, 0, 28, 40, stone, stone, shade(stone, 0.86));
+
+            // shaded porch behind white columns
+            faceL(g, 0, 0, 28, 0.02, 0, 27, 35, shade(stone, 0.8));
+            for (const t of [0.04, 0.3, 0.6, 0.86]) faceL(g, 0, 0, 28, t, 0, 3, 35, 0xFFFFFF);
+            faceL(g, 0, 0, 28, 0.43, 0, 4.5, 16, DOOR);
+            faceL(g, 0, 0, 28, 0, 35, 28, 5, shade(stone, 1.04)); // cornice
+
+            // tall windows on the side
+            for (const t of [0.15, 0.45, 0.75]) faceR(g, 0, 0, 28, t, 8, 5, 20, WIN_R);
+
+            pyramid(g, 0, -40, 32, 18, roof, shade(roof, 0.76));
+
+            // lamp post
+            g.lineStyle(1.5, 0x6B7280, 1);
+            g.lineBetween(-36, 6, -36, -14);
+            g.fillStyle(WIN_LIT, 1); g.fillCircle(-36, -15, 2.5);
+        }
+
+        // 2x2 building: drawn around the centre of its 4 tiles
+        function drawStadium(g, v = 0) {
+            const seat = 0xE5E0D6, accent = ROOFS[v % 5];
+            const H = 22;  // wall height
+            poly(g, 0x23452E, [P(-76, 4), P(8, 46), P(92, 4), P(8, -38)], 0.13); // shadow
+
+            box(g, 0, 0, 84, H, seat, 0xD5DCE4, 0xB9C3CE);
+            faceL(g, 0, 0, 84, 0, H - 6, 84, 3, accent);
+            faceR(g, 0, 0, 84, 0, H - 6, 84, 3, accent);
+            for (const t of [0.25, 0.65]) {            // entrance gates
+                faceL(g, 0, 0, 84, t, 0, 10, 11, 0x6B7280);
+                faceR(g, 0, 0, 84, t, 0, 10, 11, 0x6B7280);
+            }
+
+            // the bowl: the far inner walls, then the pitch sunk a little lower
+            const dip = 6, rim = 58;
+            const rimW = P(-rim, -H), rimN = P(0, -H - rim / 2), rimE = P(rim, -H), rimS = P(0, -H + rim / 2);
+            const fp = (a, b) => P((b - a) * rim, (a + b) * rim / 2 - H + dip); // point on the pitch
+            poly(g, shade(seat, 0.78), [rimW, rimN, fp(-0.5, -0.5), fp(0.5, -0.5)]);
+            poly(g, shade(seat, 0.7), [rimN, rimE, fp(-0.5, 0.5), fp(-0.5, -0.5)]);
+            for (let i = 0; i < 6; i++) {               // mowed stripes
+                const a0 = -0.5 + i / 6, a1 = a0 + 1 / 6;
+                poly(g, i % 2 ? 0x7CC46A : 0x8FD27C, [fp(a0, -0.5), fp(a0, 0.5), fp(a1, 0.5), fp(a1, -0.5)]);
+            }
+            g.lineStyle(1.2, 0xFFFFFF, 0.85);
+            g.strokePoints([fp(-0.44, -0.44), fp(-0.44, 0.44), fp(0.44, 0.44), fp(0.44, -0.44)], true);
+            const m1 = fp(0, -0.44), m2 = fp(0, 0.44), mid = fp(0, 0);
+            g.lineBetween(m1.x, m1.y, m2.x, m2.y);
+            g.strokeEllipse(mid.x, mid.y, 20, 10);
+
+            // front stands, drawn last so they hide the near edge of the pitch
+            poly(g, seat, [P(-84, -H), P(0, -H + 42), P(84, -H), rimE, rimS, rimW]);
+            g.lineStyle(1.2, shade(seat, 0.86), 1);
+            for (const hw of [78, 71, 64]) g.strokePoints([P(-hw, -H), P(0, -H - hw / 2), P(hw, -H), P(0, -H + hw / 2)], true);
+
+            // floodlights on three corners
+            for (const [x, y] of [[-84, -H], [0, -H - 42], [84, -H]]) {
+                g.lineStyle(2, 0x6B7280, 1);
+                g.lineBetween(x, y, x, y - 44);
+                g.fillStyle(0xFFF3C4, 1); g.fillRect(x - 5, y - 49, 10, 5);
+            }
+        }
+
+        // A wire fence around a diamond of half-width hw, h pixels tall.
+        // Call with back = true before drawing what's inside, and back = false after,
+        // so the front of the fence covers the court and the back of the fence doesn't.
+        function fence(g, hw, h, back, mesh = false) {
+            const hh = hw / 2;
+            const pts = back
+                ? [P(-hw, 0), P(0, -hh), P(hw, 0)]   // back-left and back-right sides
+                : [P(-hw, 0), P(0, hh), P(hw, 0)];   // front-left and front-right sides
+            for (let i = 0; i < 2; i++) {
+                const a = pts[i], b = pts[i + 1];
+                if (mesh) poly(g, 0x8A9AA8, [a, b, P(b.x, b.y - h), P(a.x, a.y - h)], 0.16);
+                g.lineStyle(1, 0x8A9AA8, 1);
+                for (let t = 0; t <= 1.001; t += 0.25) {          // posts
+                    const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
+                    g.lineBetween(x, y, x, y - h);
+                }
+                g.lineBetween(a.x, a.y - h, b.x, b.y - h);       // top rail
+            }
+        }
+
+        function drawBasketball(g, v = 0) {
+            poly(g, 0xD9CFBB, [P(0, -17), P(34, 0), P(0, 17), P(-34, 0)]);   // paving around the court
+            fence(g, 34, 6, true);
+            const court = [0xF2B880, 0x8FC3E8, 0xB7A6E0][v % 3];
+            // cp(a, b): a point on the court; a and b go from -0.5 to 0.5
+            const cp = (a, b) => P((b - a) * 28, (a + b) * 14);
+            poly(g, court, [cp(-0.5, -0.5), cp(-0.5, 0.5), cp(0.5, 0.5), cp(0.5, -0.5)]);
+            // the painted "keys" under each hoop
+            for (const end of [-1, 1]) {
+                poly(g, shade(court, 0.86), [cp(end * 0.5, -0.15), cp(end * 0.5, 0.15), cp(end * 0.3, 0.15), cp(end * 0.3, -0.15)]);
+            }
+            g.lineStyle(1.2, 0xFFFFFF, 0.9);
+            g.strokePoints([cp(-0.5, -0.5), cp(-0.5, 0.5), cp(0.5, 0.5), cp(0.5, -0.5)], true);
+            const m1 = cp(0, -0.5), m2 = cp(0, 0.5);
+            g.lineBetween(m1.x, m1.y, m2.x, m2.y);
+            g.strokeEllipse(0, 0, 14, 7);
+
+            // hoops: back one first, front one last
+            for (const end of [-1, 1]) {
+                const base = cp(end * 0.5, 0);
+                g.lineStyle(2, 0x6B7280, 1);
+                g.lineBetween(base.x, base.y, base.x, base.y - 22);
+                g.fillStyle(0xFFFFFF, 1); g.fillRect(base.x - 5, base.y - 28, 10, 7);   // backboard
+                g.lineStyle(1, 0xC9C2B4, 1); g.strokeRect(base.x - 5, base.y - 28, 10, 7);
+                g.lineStyle(1.5, 0xE0603A, 1); g.strokeEllipse(base.x - end * 3, base.y - 20, 6, 3); // rim
+            }
+            fence(g, 34, 6, false);
+        }
+
+        function drawTennis(g, v = 0) {
+            poly(g, 0xCFE6D3, [P(0, -17), P(34, 0), P(0, 17), P(-34, 0)]);   // surround
+            fence(g, 34, 16, true, true);
+            const court = v % 2 ? 0xE0A07A : 0x7CC4A0;                          // clay or hard court
+            const tp = (a, b) => P((b - a) * 26, (a + b) * 13);
+            poly(g, court, [tp(-0.5, -0.5), tp(-0.5, 0.5), tp(0.5, 0.5), tp(0.5, -0.5)]);
+            g.lineStyle(1, 0xFFFFFF, 0.95);
+            g.strokePoints([tp(-0.5, -0.5), tp(-0.5, 0.5), tp(0.5, 0.5), tp(0.5, -0.5)], true);
+            const line = (a0, b0, a1, b1) => { const p = tp(a0, b0), q = tp(a1, b1); g.lineBetween(p.x, p.y, q.x, q.y); };
+            line(-0.5, -0.38, 0.5, -0.38); line(-0.5, 0.38, 0.5, 0.38);   // singles sidelines
+            line(-0.25, -0.38, -0.25, 0.38); line(0.25, -0.38, 0.25, 0.38); // service lines
+            line(-0.25, 0, 0.25, 0);                                         // centre service line
+
+            // net across the middle
+            const n1 = tp(0, -0.56), n2 = tp(0, 0.56);
+            poly(g, 0x34394A, [n1, n2, P(n2.x, n2.y - 6), P(n1.x, n1.y - 6)], 0.35);
+            g.lineStyle(1.5, 0xFFFFFF, 1); g.lineBetween(n1.x, n1.y - 6, n2.x, n2.y - 6);
+            g.lineStyle(1.5, 0x6B7280, 1);
+            g.lineBetween(n1.x, n1.y, n1.x, n1.y - 7); g.lineBetween(n2.x, n2.y, n2.x, n2.y - 7);
+            g.fillStyle(0xE8F27A, 1); g.fillCircle(-8, 6, 1.6);              // a tennis ball
+            fence(g, 34, 16, false, true);
+        }
+
+        function drawHospital(g, v = 0) {
+            const white = 0xF7F7F4, accent = [0x7FC4D8, 0x8FD0B5, 0xA9B8E8][v % 3], RED = 0xE25B4B;
+            const h = 60;
+            groundShadow(g, 34, 0.16);
+            box(g, 0, 0, 30, h, shade(white, 0.95), white, shade(white, 0.85));
+            poly(g, shade(white, 0.82), [P(0, -h - 12), P(24, -h), P(0, -h + 12), P(-24, -h)]); // flat roof
+
+            // coloured stripe and windows
+            faceL(g, 0, 0, 30, 0, 30, 30, 3, accent);
+            faceR(g, 0, 0, 30, 0, 30, 30, 3, accent);
+            for (const z of [12, 38, 48]) for (const t of [0.08, 0.3, 0.55, 0.78]) {
+                if (z === 12 && (t === 0.3 || t === 0.55)) continue; // leave room for the entrance
+                faceL(g, 0, 0, 30, t, z, 5, 7, WIN);
+            }
+            for (const z of [12, 22]) for (const t of [0.1, 0.4, 0.7]) faceR(g, 0, 0, 30, t, z, 5, 7, WIN_R);
+            // red cross on the right wall
+            faceR(g, 0, 0, 30, 0.43, 38, 4, 14, RED);
+            faceR(g, 0, 0, 30, 0.33, 43, 10, 4, RED);
+            // glass entrance with a canopy
+            faceL(g, 0, 0, 30, 0.32, 0, 10, 11, WIN);
+            faceL(g, 0, 0, 30, 0.28, 11, 12, 3, accent);
+
+            // helipad on the roof
+            g.fillStyle(0xC9D1D9, 1); g.fillEllipse(0, -h, 26, 13);
+            g.lineStyle(1.5, 0xFFFFFF, 1);
+            g.lineBetween(-4, -h - 3, -4, -h + 3); g.lineBetween(4, -h - 3, 4, -h + 3); g.lineBetween(-4, -h, 4, -h);
+
+            // ambulance parked out front
+            box(g, -36, 12, 7, 7, white, white, shade(white, 0.85));
+            faceL(g, -36, 12, 7, 0.08, 3, 6, 2, RED);
+            faceR(g, -36, 12, 7, 0.2, 4, 5, 3, WIN_R);
+            g.fillStyle(0x5B8DD6, 1); g.fillRect(-37, 0, 3, 2);   // siren light
+        }
+
+        function drawTownHall(g, level) {
+            const h = 30 + level * 8;
+            const roof = HALL_ROOFS[level - 1];
+            groundShadow(g, 40, 0.15);
+            box(g, 0, 2, 40, 4, 0xE4DCCB, 0xD3C9B4, 0xC2B79F);         // steps
+            box(g, 0, 0, 34, h, 0xF4EBDD, 0xF4EBDD, 0xDCCDB6);
+
+            for (let i = 0; i < 4; i++) faceL(g, 0, 0, 34, 0.06 + i * 0.25, 0, 3, h - 6, 0xFFFFFF); // columns
+            faceL(g, 0, 0, 34, 0.42, 0, 9, 16, DOOR);
+            const rows = Math.floor((h - 10) / 14);
+            for (let r = 0; r < rows; r++)
+                for (const t of [0.15, 0.45, 0.75])
+                    faceR(g, 0, 0, 34, t, 8 + r * 14, 6, 8, WIN_R);
+
+            const rh = 30 + level * 2;
+            pyramid(g, 0, -h, 38, rh, roof, shade(roof, 0.75));
+
+            // clock
+            const cx = -17, cy = 8.5 - (h - 10);
+            g.fillStyle(0xFFFFFF, 1); g.fillCircle(cx, cy, 5);
+            g.lineStyle(1.2, 0x34394A, 1);
+            g.lineBetween(cx, cy, cx, cy - 3.5);
+            g.lineBetween(cx, cy, cx + 2.5, cy);
+
+            // flag
+            const top = -h - rh;
+            g.lineStyle(1.5, 0x6B7280, 1);
+            g.lineBetween(0, top, 0, top - 22);
+            poly(g, 0xF2C14E, [P(0, top - 22), P(14, top - 18), P(0, top - 14)]);
+        }
+
+        function drawBuilding(g, b) {
+            switch (b.type) {
+                case "grove": return drawGrove(g, b.variant);
+                case "house": return drawHouse(g, b.variant);
+                case "shop": return drawShop(g, b.variant);
+                case "apartment": return drawApartment(g, b.variant);
+                case "tower": return drawTower(g, b.variant);
+                case "ruin": return drawRuin(g, b.variant);
+                case "park": return drawPark(g, b.variant, entranceSide(b));
+                case "fountain": return drawFountain(g, b.variant, entranceSide(b));
+                case "market": return drawMarket(g, b.variant);
+                case "school": return drawSchool(g, b.variant);
+                case "library": return drawLibrary(g, b.variant);
+                case "stadium": return drawStadium(g, b.variant);
+                case "basketball": return drawBasketball(g, b.variant);
+                case "tennis": return drawTennis(g, b.variant);
+                case "hospital": return drawHospital(g, b.variant);
+            }
+        }
+
+        // Construction site that rises as the focus session progresses
+        function drawSite(g, type, p, t) {
+            g.clear();
+            poly(g, 0xD9B98C, [P(0, -17), P(34, 0), P(0, 17), P(-34, 0)]);
+            poly(g, 0xC8A677, [P(0, -13), P(27, 0), P(0, 13), P(-27, 0)], 0.6);
+
+            if (type === "grove" || type === "park") {
+                const s = 0.35 + 0.75 * p;
+                drawTree(g, -14, -2, s, 0x6DB462);
+                drawTree(g, 12, -6, s * 0.9, 0x5FA35A);
+                drawTree(g, 2, 10, s * 1.05, 0x4E9A57);
+                g.fillStyle(0x6B8FB0, 1); g.fillRect(20, 4, 6, 5); // watering can
+                return;
+            }
+
+            const maxH = {
+                house: 46, shop: 32, apartment: 104, tower: 160,
+                fountain: 20, market: 26, school: 52, library: 58, stadium: 40,
+                basketball: 12, tennis: 12, hospital: 60
+            }[type] || 40;
+            const ch = Math.max(3, maxH * p);
+            box(g, 0, 0, 26, ch, 0xEDE8DE, 0xDAD3C6, 0xC0B8AA);
+
+            // scaffolding
+            g.lineStyle(1.5, 0xC98B3C, 1);
+            const corners = [P(-30, 0), P(0, 15), P(30, 0)];
+            for (const c of corners) g.lineBetween(c.x, c.y, c.x, c.y - ch - 8);
+            for (let z = 6; z <= ch + 6; z += 12) {
+                g.lineBetween(-30, -z, 0, 15 - z);
+                g.lineBetween(0, 15 - z, 30, -z);
+            }
+
+            // crane
+            const mastTop = -16 - (maxH + 46);
+            g.lineStyle(3, 0xE9B949, 1);
+            g.lineBetween(0, -16, 0, mastTop);
+            g.lineBetween(-22, mastTop, 52, mastTop);
+            g.lineStyle(1, 0xE9B949, 1);
+            g.lineBetween(0, mastTop - 10, 52, mastTop);
+            g.lineBetween(0, mastTop - 10, -22, mastTop);
+            g.fillStyle(0x6B7280, 1); g.fillRect(-24, mastTop, 8, 6); // counterweight
+            const sway = Math.sin(t / 700) * 4;
+            const hookY = mastTop + 26 + Math.sin(t / 1300) * 8;
+            g.lineStyle(1, 0x34394A, 1);
+            g.lineBetween(40, mastTop, 40 + sway, hookY);
+            g.fillStyle(0xC98B3C, 1); g.fillRect(34 + sway, hookY, 12, 5); // beam on the hook
+
+            // fence cones
+            g.fillStyle(0xF08A4B, 1);
+            poly(g, 0xF08A4B, [P(-30, 12), P(-27, 4), P(-24, 12)]);
+            poly(g, 0xF08A4B, [P(24, 12), P(27, 4), P(30, 12)]);
+        }
+
+        function drawDecor(g, dr, dc) {
+            const r = hash(dr, dc), ox = (hash(dc, dr) - 0.5) * 30, oy = (hash(dr + 9, dc) - 0.5) * 12;
+            const greens = [0x5FA35A, 0x6DB462, 0x4E9A57];
+            const col = greens[Math.floor(hash(dr + 3, dc + 5) * 3)];
+            if (r < 0.22) drawTree(g, ox, oy, 1, col);
+            else if (r < 0.32) { drawTree(g, ox - 10, oy - 3, 0.9, col); drawTree(g, ox + 10, oy + 4, 1.1, greens[0]); }
+            else if (r < 0.4) drawTree(g, ox, oy, 1, 0x4E8F5A, true);
+            else if (r < 0.48) {
+                const fl = [0xF28CA0, 0xFFE07A, 0xFFFFFF, 0xB99AE8];
+                for (let i = 0; i < 6; i++) {
+                    g.fillStyle(fl[i % 4], 1);
+                    g.fillCircle(ox + (hash(i, dr) - 0.5) * 24, oy + (hash(dc, i) - 0.5) * 10, 1.8);
+                }
+            } else if (r < 0.53) {
+                g.fillStyle(0xA9A79F, 1); g.fillEllipse(ox, oy, 12, 7);
+                g.fillStyle(0xC4C2BA, 1); g.fillEllipse(ox - 1.5, oy - 1.5, 7, 4);
+            } else return false;
+            return true;
+        }
+
+        /* =========================================================
+           TRAFFIC: pedestrians and cars
+           Everyone moves one tile at a time, from tile to tile along the
+           road network, and picks a new direction each time they arrive.
+           ========================================================= */
+        function pedestrianCount(level) { return level <= 1 ? 1 : 5 * (level - 1); }   // 1, 5, 10, 15, ...
+        function carCount(level) { return level < 3 ? 0 : 1 + 5 * (level - 3); }       // 0, 0, 1, 6, 11, ...
+
+        const PED_SPEED = 0.4;     // tiles per second
+        const CAR_SPEED = 1.1;
+        const CAR_MAX_WAIT = 3;    // seconds a stuck car waits before it respawns somewhere else
+        const SHIRTS = [0xE07A5F, 0x5B8DD6, 0x6FAF73, 0xC46BAE, 0xE0A24A, 0x3FA7B5, 0xF2C14E];
+        const SKINS = [0xF1C7A5, 0xD9A27E, 0xA8714F, 0x7A4E34, 0xF6D8C0];
+        const CAR_COLORS = [0xE07A5F, 0x5B8DD6, 0xF2C14E, 0x6FAF73, 0xFFFFFF, 0xC46BAE];
+        const pick = list => list[Math.floor(Math.random() * list.length)];
+
+        // Where may they go? The town hall is a building, so nobody walks or drives through it.
+        function walkable(dr, dc) { return !isHall(dr, dc) && !!roadAt(state, dr, dc); }
+        function drivable(dr, dc) { return roadAt(state, dr, dc) === "road"; }
+
+        // Before a car drives onto a tile it "reserves" it, so no other car can be there.
+        // On straight pieces and corners each direction has its own lane (cars going opposite
+        // ways can pass). At junctions and dead ends (where cars cross or turn around)
+        // the whole tile is reserved.
+        function laneKey(dr, dc, da, db) {
+            const links = DIRS.filter(([a, b]) => drivable(dr + a, dc + b)).length;
+            return links >= 3 || links <= 1 ? keyOf(dr, dc) : keyOf(dr, dc) + "|" + da + "," + db;
+        }
+
+        // Drawn once when a pedestrian is created (then only moved around)
+        function drawPedestrian(g, shirt, skin) {
+            g.clear();
+            g.fillStyle(0x1F3D26, 0.2); g.fillEllipse(0, 0, 6, 2.5);                     // shadow
+            g.fillStyle(0x4A4F63, 1); g.fillRect(-1.6, -4, 1.3, 4); g.fillRect(0.3, -4, 1.3, 4); // legs
+            g.fillStyle(shirt, 1); g.fillRoundedRect(-2.2, -9, 4.4, 5.5, 1.5);             // body
+            g.fillStyle(skin, 1); g.fillCircle(0, -10.8, 1.9);                              // head
+        }
+
+        // Cars are little boxes. alongDc = driving along the dc direction (otherwise along dr).
+        // Only redrawn when the car turns onto the other axis.
+        function drawCar(g, alongDc, color) {
+            g.clear();
+            const lp = (a, b, z) => P((b - a) * HW, (a + b) * HH - z);
+            const prism = (a0, a1, b0, b1, z0, z1, top, left, right) => {
+                poly(g, left, [lp(a1, b0, z0), lp(a1, b1, z0), lp(a1, b1, z1), lp(a1, b0, z1)]);
+                poly(g, right, [lp(a0, b1, z0), lp(a1, b1, z0), lp(a1, b1, z1), lp(a0, b1, z1)]);
+                poly(g, top, [lp(a0, b0, z1), lp(a0, b1, z1), lp(a1, b1, z1), lp(a1, b0, z1)]);
+            };
+            const L = 0.16, W = 0.08;                       // half length / half width, in tiles
+            const [la, lb] = alongDc ? [W, L] : [L, W];
+            poly(g, 0x1F3D26, [lp(-la, -lb, 0), lp(-la, lb, 0), lp(la, lb, 0), lp(la, -lb, 0)], 0.2);
+            prism(-la, la, -lb, lb, 1.5, 6, color, shade(color, 0.85), shade(color, 0.72));       // body
+            const [ca, cb] = alongDc ? [W * 0.85, L * 0.55] : [L * 0.55, W * 0.85];
+            prism(-ca, ca, -cb, cb, 6, 9.5, shade(color, 1.1), WIN, WIN_R);                      // cabin
+        }
+
+        /* =========================================================
+           PHASER SCENE
+           ========================================================= */
+        class CityScene extends Phaser.Scene {
+            constructor() { super("city"); }
+
+            create() {
+                city = this;
+                this.cam = this.cameras.main;
+                this.cam.setBackgroundColor("#8ED1E6");
+
+                this.waterG = this.add.graphics().setDepth(-20);
+                this.shadowG = this.add.graphics().setDepth(-10);
+                this.groundG = this.add.graphics().setDepth(0);
+                this.objs = [];
+                this.hits = [];
+                this.siteG = null;
+                this.siteP = 0;
+                this.movers = [];        // every pedestrian and car
+                this.lanes = new Map();  // lane key -> the car that reserved it
+                if (ensureGrid(state)) save();
+                this.k = state.roadRadius;
+                this.makeSparkles();
+                this.makeClouds();
+
+                this.rebuild();
+                this.fit(false);
+
+                // drag to pan, wheel to zoom, click to inspect
+                this.input.on("pointerdown", p => { this.downAt = { x: p.x, y: p.y }; this.dragging = false; });
+                this.input.on("pointermove", p => {
+                    if (!p.isDown || !this.downAt) return;
+                    if (Math.abs(p.x - this.downAt.x) + Math.abs(p.y - this.downAt.y) > 6) this.dragging = true;
+                    if (this.dragging) {
+                        this.cam.scrollX -= (p.x - p.prevPosition.x) / this.cam.zoom;
+                        this.cam.scrollY -= (p.y - p.prevPosition.y) / this.cam.zoom;
+                        hideTooltip();
+                    }
+                });
+                this.input.on("pointerup", p => { if (!this.dragging) this.handleClick(p); this.downAt = null; });
+                this.input.on("wheel", (p, objs, dx, dy) => {
+                    const z = Phaser.Math.Clamp(this.cam.zoom * (dy > 0 ? 0.9 : 1.1), this.fitZoom * 0.5, this.fitZoom * 4);
+                    this.cam.setZoom(z);
+                    hideTooltip();
+                });
+                this.scale.on("resize", () => this.fit(false));
+            }
+
+            depthFor(dr, dc) { return 100 + (dr + dc) * 10 + (dc - dr) * 0.01; }
+
+            place(g, dr, dc) {
+                const p = iso(dr, dc);
+                g.setPosition(p.x, p.y);
+                g.setDepth(this.depthFor(dr, dc));
+                return p;
+            }
+
+            /* ----- ground ----- */
+            drawGround() {
+                const g = this.groundG, k = this.k;
+                g.clear();
+                const tiles = [];
+                for (let dr = -k; dr <= k; dr++) for (let dc = -k; dc <= k; dc++) tiles.push([dr, dc]);
+                tiles.sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]));
+
+                for (const [dr, dc] of tiles) {
+                    const { x, y } = iso(dr, dc);
+                    const N = P(x, y - HH), E = P(x + HW, y), S = P(x, y + HH), W = P(x - HW, y);
+
+                    if (dr === k) { // front-left cliff
+                        poly(g, 0x82BC63, [W, S, P(S.x, S.y + 5), P(W.x, W.y + 5)]);
+                        poly(g, 0xD2A574, [P(W.x, W.y + 5), P(S.x, S.y + 5), P(S.x, S.y + THICK), P(W.x, W.y + THICK)]);
+                        g.lineStyle(1, 0xBE915F, 1);
+                        g.lineBetween(W.x, W.y + 11, S.x, S.y + 11);
+                    }
+                    if (dc === k) { // front-right cliff
+                        poly(g, 0x6FA752, [S, E, P(E.x, E.y + 5), P(S.x, S.y + 5)]);
+                        poly(g, 0xB3895C, [P(S.x, S.y + 5), P(E.x, E.y + 5), P(E.x, E.y + THICK), P(S.x, S.y + THICK)]);
+                        g.lineStyle(1, 0x9E774E, 1);
+                        g.lineBetween(S.x, S.y + 11, E.x, E.y + 11);
+                    }
+
+                    if (dr === 0 && dc === 0) {
+                        // town square
+                        poly(g, 0xE4DCCB, [N, E, S, W]);
+                        poly(g, 0xD9CFBB, [P(x, y - HH * 0.7), P(x + HW * 0.7, y), P(x, y + HH * 0.7), P(x - HW * 0.7, y)]);
+                        continue;
+                    }
+
+                    const grass = (dr + dc) % 2 === 0 ? 0xA6D888 : 0x9ED281;
+                    poly(g, grass, [N, E, S, W]);
+                }
+
+                // Second pass: roads and walkways go on top of all the grass, so a footpath
+                // can reach a little way into the next tile to meet the street
+                for (const [dr, dc] of tiles) {
+                    const kind = roadAt(state, dr, dc);
+                    if (kind) drawRoadTile(g, iso(dr, dc), dr, dc, kind);
+                }
+
+                // soft shadow of the island on the water
+                const s = 2 * k + 1;
+                this.shadowG.clear();
+                poly(this.shadowG, 0x2E7FA0, [
+                    P(0, -s * HH + THICK + 10), P(s * HW + 14, THICK + 10),
+                    P(0, s * HH + THICK + 18), P(-s * HW - 6, THICK + 10)
+                ], 0.22);
+            }
+
+            /* ----- rebuild every object from state ----- */
+            rebuild(animateId = null) {
+                if (ensureGrid(state)) save();
+                const newK = state.roadRadius;
+                const grew = newK !== this.k;
+                this.k = newK;
+                if (grew) this.makeSparkles();
+
+                this.drawGround();
+                this.objs.forEach(o => o.destroy());
+                this.objs = [];
+                this.hits = [];
+                if (this.siteG) { this.siteG.destroy(); this.siteG = null; }
+
+                // every tile a building covers points to that building (2x2 buildings cover 4)
+                const byTile = new Map();
+                for (const b of state.buildings) for (const [r, c] of footprint(b)) byTile.set(keyOf(r, c), b);
+                const site = currentSite();
+                const siteKey = site ? keyOf(site.dr, site.dc) : null;
+
+                // town hall
+                const hall = this.add.graphics();
+                const lvl = hallLevel();
+                drawTownHall(hall, lvl);
+                this.place(hall, 0, 0);
+                this.objs.push(hall);
+                this.hits.push({ dr: 0, dc: 0, hw: 40, h: 70 + lvl * 10, kind: "hall" });
+
+                const k = this.k;
+                for (let dr = -k; dr <= k; dr++) {
+                    for (let dc = -k; dc <= k; dc++) {
+                        if (dr === 0 && dc === 0) continue;
+                        const key = dr + "," + dc;
+                        if (key === siteKey) continue;
+                        const b = byTile.get(key);
+                        if (b) {
+                            if (b.dr !== dr || b.dc !== dc) continue; // another tile of a 2x2 building
+                            const g = this.add.graphics();
+                            drawBuilding(g, b);
+                            const c = centerOf(b);
+                            this.place(g, c.dr, c.dc);
+                            this.objs.push(g);
+                            this.hits.push({ dr: c.dr, dc: c.dc, hw: b.size === 2 ? 80 : 34, h: TYPES[b.type].height, kind: "building", b });
+                            if (b.id === animateId) {
+                                g.setAlpha(0).setScale(1, 0);
+                                this.tweens.add({ targets: g, alpha: 1, scaleY: 1, duration: 1200, ease: "Back.easeOut" });
+                            }
+                        } else if (!roadAt(state, dr, dc)) {
+                            const g = this.add.graphics();
+                            if (drawDecor(g, dr, dc)) { this.place(g, dr, dc); this.objs.push(g); }
+                            else g.destroy();
+                        }
+                    }
+                }
+
+                if (site) {
+                    this.siteG = this.add.graphics();
+                    this.place(this.siteG, site.dr, site.dc);
+                    this.hits.push({ dr: site.dr, dc: site.dc, hw: 34, h: TYPES[site.type].height, kind: "site" });
+                    drawSite(this.siteG, site.type, state.active ? this.siteP : 1, this.time.now);
+                }
+
+                this.hits.sort((a, b) => this.depthFor(b.dr, b.dc) - this.depthFor(a.dr, a.dc));
+                if (grew) this.fit(true);
+                this.syncTraffic();
+            }
+
+            setSiteProgress(p) { this.siteP = p; }
+
+            /* ----- camera ----- */
+            fit(animate) {
+                const s = 2 * this.k + 1;
+                const w = s * HW * 2;
+                const top = -s * HH - 160, bottom = s * HH + THICK + 20;
+                const vw = this.scale.width, vh = this.scale.height;
+                const z = Math.min(vw / (w * 1.15), vh / ((bottom - top) * 1.08));
+                const cy = (top + bottom) / 2;
+                this.fitZoom = z;
+                if (animate) {
+                    this.cam.pan(0, cy, 1000, "Sine.easeInOut", true);
+                    this.cam.zoomTo(z, 1000, "Sine.easeInOut", true);
+                } else {
+                    this.cam.setZoom(z);
+                    this.cam.centerOn(0, cy);
+                }
+            }
+
+            /* ----- interaction ----- */
+            handleClick(p) {
+                const wp = this.cam.getWorldPoint(p.x, p.y);
+                for (const h of this.hits) {
+                    const c = iso(h.dr, h.dc);
+                    if (wp.x >= c.x - h.hw && wp.x <= c.x + h.hw && wp.y >= c.y - h.h && wp.y <= c.y + HH) {
+                        showTooltip(h, p.x, p.y);
+                        return;
+                    }
+                }
+                hideTooltip();
+            }
+
+            celebrate(dr, dc, colors) {
+                const c = iso(dr, dc);
+                for (let i = 0; i < 22; i++) {
+                    const r = this.add.rectangle(c.x, c.y - 30, 5, 8, colors[i % colors.length]).setDepth(9000);
+                    this.tweens.add({
+                        targets: r,
+                        x: c.x + Phaser.Math.Between(-70, 70),
+                        y: c.y - Phaser.Math.Between(50, 130),
+                        angle: Phaser.Math.Between(-360, 360),
+                        alpha: 0,
+                        duration: Phaser.Math.Between(900, 1500),
+                        ease: "Cubic.easeOut",
+                        onComplete: () => r.destroy()
+                    });
+                }
+            }
+
+            /* ----- ambient life: water sparkles, foam, clouds ----- */
+            makeSparkles() {
+                const s = 2 * this.k + 1;
+                this.sparkles = [];
+                for (let i = 0; i < 50; i++) {
+                    const a = Math.random() * Math.PI * 2, r = 1.15 + Math.random() * 1.4;
+                    this.sparkles.push({
+                        x: Math.cos(a) * r * s * HW, y: Math.sin(a) * r * s * HH + THICK,
+                        ph: Math.random() * 6.28, sp: 0.6 + Math.random() * 1.2
+                    });
+                }
+            }
+
+            makeClouds() {
+                this.clouds = [];
+                for (let i = 0; i < 4; i++) {
+                    const g = this.add.graphics().setDepth(8000).setAlpha(0.85);
+                    g.fillStyle(0xFFFFFF, 1);
+                    g.fillCircle(0, 0, 18); g.fillCircle(20, -6, 22); g.fillCircle(42, 0, 16);
+                    g.fillRect(0, 0, 42, 14);
+                    this.clouds.push({ g, x: (Math.random() - 0.5) * 900, yf: 0.6 + Math.random() * 0.9, sp: 4 + Math.random() * 6 });
+                }
+            }
+
+            /* ----- traffic ----- */
+            // Make the number of pedestrians and cars match the Town Hall level.
+            // Objects are reused: we only create or remove the difference.
+            syncTraffic() {
+                const lvl = hallLevel();
+                this.resizePool(false, pedestrianCount(lvl));
+                this.resizePool(true, carCount(lvl));
+                for (const m of this.movers) if (!m.placed) this.spawn(m);
+            }
+
+            resizePool(isCar, n) {
+                const list = this.movers.filter(m => m.isCar === isCar);
+                for (let i = list.length; i < n; i++) {
+                    const m = {
+                        g: this.add.graphics(), isCar, placed: false, retry: 0, held: null,
+                        side: isCar ? 1 : (Math.random() < 0.5 ? 1 : -1), // which side of the street to walk on
+                        color: pick(CAR_COLORS), phase: Math.random() * 6.28, alongDc: null
+                    };
+                    if (!isCar) drawPedestrian(m.g, pick(SHIRTS), pick(SKINS));
+                    this.movers.push(m);
+                }
+                for (const m of list.slice(n)) {  // too many: remove the extras
+                    this.releaseLane(m);
+                    m.g.destroy();
+                    this.movers.splice(this.movers.indexOf(m), 1);
+                }
+            }
+
+            /* How movement works:
+               A mover crosses one tile at a time. It enters through one edge (direction "din")
+               and leaves through another ("dout"). It always keeps to its own side of the
+               street: cars 0.12 tiles right of the centre line, pedestrians near the kerb.
+               When turning it follows its lane round the corner instead of cutting across.
+               All positions are in grid units (dr, dc); iso() turns them into screen pixels. */
+
+            // How far from the centre line m keeps on tile (r, c), in tiles
+            sideOffset(m, r, c) {
+                if (m.isCar) return 0.12;
+                return roadAt(state, r, c) === "road" ? 0.27 : 0.04; // pavement edge, or middle of a footpath
+            }
+
+            // The point where m crosses from tile (r, c) into the tile in direction (da, db).
+            // Both tiles compute the same point, so one leg ends exactly where the next begins.
+            edgePoint(m, r, c, da, db) {
+                const ok = m.isCar ? drivable : walkable;
+                let off = this.sideOffset(m, r, c);
+                if (!ok(r, c)) off = this.sideOffset(m, r + da, c + db);
+                else if (ok(r + da, c + db)) off = Math.min(off, this.sideOffset(m, r + da, c + db));
+                // (-db, da) points to m's right-hand side; m.side flips it for left-side walkers
+                return { p: [r + da * 0.5 - db * off * m.side, c + db * 0.5 + da * off * m.side], off };
+            }
+
+            // Plan the path across tile (r, c): in through din, out through dout
+            setLeg(m, r, c, din, dout) {
+                const [ia, ib] = din, [oa, ob] = dout, s = m.side;
+                const entry = this.edgePoint(m, r - ia, c - ib, ia, ib);
+                const exit = this.edgePoint(m, r, c, oa, ob);
+                const pts = [entry.p];
+                if (oa === -ia && ob === -ib) {
+                    // dead end: walk to the middle, cross to the other side, come back out
+                    pts.push([r - ib * entry.off * s, c + ia * entry.off * s]);
+                    pts.push([r + ib * exit.off * s, c - ia * exit.off * s]);
+                } else if (oa !== ia || ob !== ib) {
+                    // turning: the corner where our way-in lane meets our way-out lane
+                    pts.push([r - ib * entry.off * s - ob * exit.off * s, c + ia * entry.off * s + oa * exit.off * s]);
+                }
+                pts.push(exit.p);
+
+                m.tile = [r, c];
+                m.din = din;
+                m.dout = dout;
+                m.pts = pts;
+                m.lens = [];
+                for (let i = 0; i < pts.length - 1; i++) {
+                    m.lens.push(Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]));
+                }
+                m.len = m.lens.reduce((a, b) => a + b, 0) || 0.01;
+                m.dist = 0; // how far along the path we are
+            }
+
+            // Where is m right now? Returns [dr, dc, movingAlongDc]
+            positionOf(m) {
+                let d = m.dist;
+                for (let i = 0; i < m.lens.length; i++) {
+                    const a = m.pts[i], b = m.pts[i + 1], L = m.lens[i];
+                    if (d <= L || i === m.lens.length - 1) {
+                        const t = L ? Math.min(1, d / L) : 1;
+                        return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, Math.abs(b[1] - a[1]) > Math.abs(b[0] - a[0])];
+                    }
+                    d -= L;
+                }
+                return [m.tile[0], m.tile[1], true];
+            }
+
+            // Which way out of tile (r, c), having come in going din? Straight on is twice
+            // as likely as turning; turning back only happens at a dead end.
+            chooseExit(m, r, c, din) {
+                const ok = m.isCar ? drivable : walkable;
+                const [ia, ib] = din;
+                const options = DIRS.filter(([a, b]) => ok(r + a, c + b) && !(a === -ia && b === -ib));
+                if (!options.length) return ok(r - ia, c - ib) ? [-ia, -ib] : null;
+                return pick(options.flatMap(o => (o[0] === ia && o[1] === ib) ? [o, o] : [o]));
+            }
+
+            releaseLane(m) {
+                if (m.held && this.lanes.get(m.held) === m) this.lanes.delete(m.held);
+                m.held = null;
+            }
+
+            // Try to reserve a lane for car m. Returns false if another car has it.
+            takeLane(m, key) {
+                const owner = this.lanes.get(key);
+                if (owner && owner !== m) return false;
+                this.releaseLane(m);
+                this.lanes.set(key, m);
+                m.held = key;
+                return true;
+            }
+
+            // Put m somewhere random on the network (also used when a car gets stuck)
+            spawn(m) {
+                this.releaseLane(m);
+                const ok = m.isCar ? drivable : walkable;
+                const tiles = Object.keys(state.roads).map(k => k.split(",").map(Number)).filter(([r, c]) => ok(r, c));
+                for (let tries = 0; tries < 20 && tiles.length; tries++) {
+                    const [r, c] = pick(tiles);
+                    const nbrs = DIRS.filter(([a, b]) => ok(r + a, c + b));
+                    if (!nbrs.length) continue;
+                    const [ba, bb] = pick(nbrs);
+                    const din = [-ba, -bb];           // pretend we just came from that neighbour
+                    const dout = this.chooseExit(m, r, c, din);
+                    if (!dout) continue;
+                    if (m.isCar) {
+                        // don't appear on top of a car waiting at the edge we enter through
+                        if (this.lanes.has(laneKey(r + ba, c + bb, din[0], din[1]))) continue;
+                        if (!this.takeLane(m, laneKey(r, c, din[0], din[1]))) continue;
+                    }
+                    this.setLeg(m, r, c, din, dout);
+                    m.placed = true;
+                    m.wait = 0;
+                    m.fade = 0;
+                    m.g.setVisible(true).setAlpha(0);
+                    return true;
+                }
+                m.placed = false;       // nowhere to go yet (e.g. no roads): try again later
+                m.retry = 1;
+                m.g.setVisible(false);
+                return false;
+            }
+
+            // Reached the far edge of a tile: step onto the next one.
+            // Returns false if a car has to wait because the next tile/lane is taken.
+            nextLeg(m) {
+                const [oa, ob] = m.dout;
+                const nr = m.tile[0] + oa, nc = m.tile[1] + ob;
+                const ok = m.isCar ? drivable : walkable;
+                const dout = ok(nr, nc) ? this.chooseExit(m, nr, nc, m.dout) : null;
+                if (!dout) { this.spawn(m); return true; }  // shouldn't happen, but never get stuck
+                if (m.isCar && !this.takeLane(m, laneKey(nr, nc, oa, ob))) return false;
+                this.setLeg(m, nr, nc, m.dout, dout);
+                return true;
+            }
+
+            updateTraffic(time, delta) {
+                const dt = Math.min(delta, 100) / 1000;   // seconds (capped so a lag spike can't teleport anyone)
+                for (const m of this.movers) {
+                    if (!m.placed) {
+                        m.retry -= dt;
+                        if (m.retry <= 0) this.spawn(m);
+                        continue;
+                    }
+                    if (m.leaving) {
+                        // stuck car fading away; it reappears somewhere else once invisible
+                        m.fade -= dt * 2;
+                        m.g.setAlpha(Math.max(0, m.fade));
+                        if (m.fade <= 0) { m.leaving = false; this.spawn(m); }
+                        continue;
+                    }
+                    if (m.fade < 1) { m.fade = Math.min(1, m.fade + dt * 2); m.g.setAlpha(m.fade); }
+
+                    if (m.dist >= m.len) {
+                        if (this.nextLeg(m)) m.wait = 0;
+                        else if ((m.wait += dt) > CAR_MAX_WAIT) m.leaving = true;  // traffic jam: give up
+                    } else {
+                        m.dist = Math.min(m.len, m.dist + (m.isCar ? CAR_SPEED : PED_SPEED) * dt);
+                    }
+
+                    // grid position -> screen position; depth uses the same rule as buildings
+                    const [gr, gc, alongDc] = this.positionOf(m);
+                    if (m.isCar && alongDc !== m.alongDc) { m.alongDc = alongDc; drawCar(m.g, alongDc, m.color); } // only when it turns
+                    const p = iso(gr, gc);
+                    const bob = m.isCar ? 0 : Math.abs(Math.sin(time / 130 + m.phase)) * 1.2; // walking bounce
+                    m.g.setPosition(p.x, p.y - bob);
+                    m.g.setDepth(this.depthFor(gr, gc) + 3);
+                }
+            }
+
+            update(time, delta) {
+                const s = 2 * this.k + 1;
+                const g = this.waterG;
+                g.clear();
+
+                // foam rings around the island
+                for (let i = 0; i < 2; i++) {
+                    const f = 1.04 + i * 0.05 + Math.sin(time / 900 + i * 1.6) * 0.012;
+                    g.lineStyle(3 - i, 0xFFFFFF, 0.5 - i * 0.2);
+                    g.strokePoints([
+                        P(0, -s * HH * f + THICK), P(s * HW * f, THICK),
+                        P(0, s * HH * f + THICK), P(-s * HW * f, THICK)
+                    ], true);
+                }
+                // sparkles
+                for (const sp of this.sparkles) {
+                    const a = Math.sin(time / 1000 * sp.sp + sp.ph);
+                    if (a <= 0) continue;
+                    g.lineStyle(2, 0xFFFFFF, a * 0.7);
+                    g.lineBetween(sp.x - 5, sp.y, sp.x + 5, sp.y);
+                }
+                // clouds drift across
+                const range = s * HW * 1.8 + 200;
+                for (const c of this.clouds) {
+                    c.x += c.sp * delta / 1000;
+                    if (c.x > range) c.x = -range;
+                    c.g.setPosition(c.x, -s * HH * c.yf - 120);
+                }
+
+                const site = currentSite();
+                if (this.siteG && site) drawSite(this.siteG, site.type, state.active ? this.siteP : 1, time);
+                this.updateTraffic(time, delta);
+            }
+        }
+
+        new Phaser.Game({
+            type: Phaser.AUTO,
+            parent: "city",
+            backgroundColor: "#8ED1E6",
+            antialias: true,
+            scale: { mode: Phaser.Scale.RESIZE, width: "100%", height: "100%" },
+            scene: CityScene
+        });
+
+        /* =========================================================
+           TOOLTIP
+           ========================================================= */
+        const tooltipEl = document.getElementById("tooltip");
+
+        function showTooltip(h, x, y) {
+            tooltipEl.replaceChildren();
+            const add = (tag, text) => { const el = document.createElement(tag); el.textContent = text; tooltipEl.appendChild(el); };
+
+            if (h.kind === "hall") {
+                const lvl = hallLevel(), hours = computeStats().lifetime / 60;
+                add("b", `🏛 Town Hall · Level ${lvl}`);
+                add("span", lvl < MAX_HALL ? `${(lvl * 10 - hours).toFixed(1)}h of focus to next upgrade` : "Fully upgraded!");
+                add("span", `${hours.toFixed(1)} lifetime hours`);
+            } else if (h.kind === "site" && !state.active) {
+                add("b", "🏗 Ready to build!");
+                add("span", "Choose what goes here.");
+            } else if (h.kind === "site") {
+                const a = state.active;
+                add("b", `🏗 ${TYPES[a.type].name} under construction`);
+                add("span", `${Math.floor(city.siteP * 100)}% built${a.tag ? " · " + a.tag : ""}`);
+            } else {
+                const b = h.b, t = TYPES[b.type];
+                add("b", `${t.icon} ${t.name}`);
+                add("span", b.type === "ruin" ? `Abandoned after ${fmtMin(b.minutes)}` : `${fmtMin(b.minutes)} of focus${b.tag ? " · " + b.tag : ""}`);
+                add("span", fmtDate(b.date));
+            }
+            const wrap = tooltipEl.parentElement.getBoundingClientRect();
+            tooltipEl.style.left = Math.min(Math.max(x, 90), wrap.width - 90) + "px";
+            tooltipEl.style.top = Math.max(y, 110) + "px";
+            tooltipEl.classList.remove("hidden");
+        }
+
+        function hideTooltip() { tooltipEl.classList.add("hidden"); }
+
+        /* =========================================================
+           FOCUS SESSION (Forest-style)
+           ========================================================= */
+        const $ = id => document.getElementById(id);
+        const RING_C = 2 * Math.PI * 88;
+        $("ringFg").style.strokeDasharray = RING_C;
+
+        let tickHandle = null;
+
+        function startSession() {
+            if (state.pendingBuild) return renderAll(); // choose your last building first
+            const minutes = state.duration;
+            const tile = pickTile(state);
+            if (!tile) return toast("Your island is full! There's no room left to build.");
+            state.active = {
+                start: Date.now(), minutes, type: typeForMinutes(minutes + (state.bankedMinutes || 0)), tag: state.tag.trim(),
+                dr: tile.dr, dc: tile.dc, strict: state.strict, lastSeen: Date.now(), hiddenAt: null
+            };
+            save();
+            if (city) { city.setSiteProgress(0); city.rebuild(); }
+            startTicking();
+            renderAll();
+        }
+
+        function startTicking() {
+            clearInterval(tickHandle);
+            tickHandle = setInterval(tick, 250);
+            tick();
+        }
+
+        function stopTicking() {
+            clearInterval(tickHandle);
+            tickHandle = null;
+            document.title = "ASCEND · Focus City";
+        }
+
+        function tick() {
+            const a = state.active;
+            if (!a) return stopTicking();
+            const now = Date.now(), total = a.minutes * 60000, elapsed = now - a.start;
+            if (elapsed >= total) {
+                if (!document.hidden || !a.strict) completeSession();
+                return;
+            }
+            if (!document.hidden) {
+                a.lastSeen = now;
+                if (now - lastSave > 2000) save();
+            }
+            const p = elapsed / total;
+            if (city) city.setSiteProgress(p);
+            $("timeText").textContent = fmtClock(total - elapsed);
+            $("ringFg").style.strokeDashoffset = RING_C * (1 - p);
+            document.title = `${fmtClock(total - elapsed)} · Building ${TYPES[a.type].name}`;
+            $("btnStart").textContent = elapsed < CANCEL_MS
+                ? `Cancel (${Math.ceil((CANCEL_MS - elapsed) / 1000)}s)`
+                : "Give up";
+        }
+
+        // Called when returning to the tab or reloading during a session
+        function checkAway() {
+            const a = state.active;
+            if (!a) return true;
+            const now = Date.now(), end = a.start + a.minutes * 60000;
+            const ref = a.hiddenAt ?? a.lastSeen;
+            const away = Math.min(now, end) - ref;
+            a.hiddenAt = null;
+            if (a.strict && away > GRACE_MS) {
+                const awayText = away < 60000 ? Math.round(away / 1000) + "s" : fmtMin(away / 60000);
+                failSession(`You left for ${awayText}. The crew walked off the job.`);
+                return true;
+            }
+            if (now >= end) { completeSession(); return true; }
+            save();
+            return false;
+        }
+
+        document.addEventListener("visibilitychange", () => {
+            if (!state.active) return;
+            if (document.hidden) {
+                state.active.hiddenAt = Date.now();
+                save();
+            } else {
+                checkAway();
+            }
+        });
+
+        window.addEventListener("beforeunload", e => {
+            if (state.active) { save(); e.preventDefault(); e.returnValue = ""; }
+        });
+
+        function completeSession() {
+            const a = state.active;
+            if (!a) return;
+            state.active = null;
+            queueBuild({ minutes: a.minutes, tag: a.tag, dr: a.dr, dc: a.dc, plannedType: a.type, manual: false });
+            stopTicking();
+            if (city) { city.setSiteProgress(1); city.rebuild(); }
+            chime();
+            renderAll(); // shows the building chooser
+        }
+
+        /* ----- Minute budget -----
+           A finished session (or a manual log) gives you a budget: the minutes you studied
+           plus any banked minutes. You spend it on buildings in the chooser. Whatever is
+           left when you press Done, or when it's too little for anything, gets banked. */
+
+        // Record the study time once (that's what the stats count), then open the chooser.
+        // pendingBuild is saved, so a reload brings the chooser back.
+        function queueBuild({ minutes, tag, dr, dc, plannedType, manual }) {
+            const before = unlockInfo();
+            const date = new Date().toISOString();
+            const session = { date, minutes, tag, ok: true, type: plannedType };
+            if (manual) session.manual = true;
+            state.sessions.push(session);
+            const after = unlockInfo();
+
+            const banked = state.bankedMinutes || 0;
+            state.bankedMinutes = 0;
+            state.pendingBuild = {
+                dr, dc, minutes, tag, date, manual, type: plannedType,
+                budget: minutes + banked,  // minutes left to spend
+                banked,                    // how much of the budget came from the bank
+                siteUsed: false,           // has the construction-site tile been built on yet?
+                built: 0,                  // how many buildings bought so far
+                sessionIdx: state.sessions.length - 1,
+                levelUp: after.hall > before.hall,
+                newUnlocks: BUILD_ORDER.filter(k => isUnlocked(k, after) && !isUnlocked(k, before))
+            };
+            if (state.pendingBuild.budget < cheapestCost(after)) return finishSpending(); // too little for anything
+            save();
+        }
+
+        // The player clicked a building card: buy it with minutes from the budget
+        function finishPendingBuild(type) {
+            const pb = state.pendingBuild;
+            if (!pb || buildStatus(type, pb.budget, unlockInfo()) !== "ok") return;
+            const t = TYPES[type];
+
+            // Where does it go? The first 1x1 building goes on the construction site;
+            // after that, each building gets a fresh lot beside a road.
+            let spot;
+            if (t.size === 2) spot = findLot2(state, pb);
+            else if (!pb.siteUsed) spot = { dr: pb.dr, dc: pb.dc };
+            else spot = pickTile(state);
+            if (!spot) {
+                return toast(t.size === 2 ? "There's no room for a 2×2 building yet. Pick something smaller."
+                                          : "Your island is full! There's no room left to build.");
+            }
+            if (t.size !== 2 && spot.dr === pb.dr && spot.dc === pb.dc) pb.siteUsed = true;
+
+            const b = {
+                id: state.nextId++, type, dr: spot.dr, dc: spot.dc, minutes: t.min,
+                tag: pb.tag, date: pb.date, variant: Math.floor(Math.random() * 5)
+            };
+            if (t.size === 2) b.size = 2;
+            state.buildings.push(b);
+            pb.budget -= t.min;
+            pb.built++;
+            const session = state.sessions[pb.sessionIdx];
+            if (session && pb.built === 1) session.type = type; // history shows the first building
+            ensureGrid(state);
+
+            if (city) {
+                city.rebuild(b.id);
+                const c = centerOf(b);
+                city.celebrate(c.dr, c.dc, [0xF2C14E, 0x5DAF6F, 0xE07A5F, 0x5B8DD6, 0xC46BAE]);
+            }
+            if (pb.levelUp && pb.built === 1) toast(`🎉 ${t.name} built, and the Town Hall reached level ${hallLevel()}!`);
+            else toast(`${t.icon} ${t.name} built! ${pb.budget} min left to spend.`);
+
+            // Can't afford anything else? Close the chooser and bank the rest.
+            if (pb.budget < cheapestCost(unlockInfo())) return finishSpending();
+            save();
+            renderAll();
+        }
+
+        // "Done" (or nothing left to buy): bank the leftover minutes and close the chooser
+        function finishSpending() {
+            const pb = state.pendingBuild;
+            if (!pb) return;
+            state.bankedMinutes = (state.bankedMinutes || 0) + pb.budget;
+            const session = state.sessions[pb.sessionIdx];
+            if (session && pb.built === 0) session.banked = true; // nothing built: history shows 🏦
+            state.pendingBuild = null; // frees the construction site if it wasn't used
+            save();
+            if (city) city.rebuild();
+            if (pb.built === 0) toast(`🏦 ${fmtMin(pb.budget)} banked. It will be added to your next build.`);
+            else if (pb.budget > 0) setTimeout(() => toast(`🏦 ${pb.budget} min banked for your next build.`), 1600);
+            renderAll();
+        }
+
+        $("btnDone").addEventListener("click", finishSpending);
+
+        function failSession(reason) {
+            const a = state.active;
+            if (!a) return;
+            state.active = null;
+            const spent = Math.max(1, Math.round((Date.now() - a.start) / 60000));
+            const b = {
+                id: state.nextId++, type: "ruin", dr: a.dr, dc: a.dc, minutes: Math.min(spent, a.minutes),
+                tag: a.tag, date: new Date().toISOString(), variant: 0
+            };
+            state.buildings.push(b);
+            state.sessions.push({ date: b.date, minutes: b.minutes, tag: a.tag, ok: false, type: a.type });
+            save();
+            stopTicking();
+            if (city) { city.rebuild(b.id); city.cam.shake(300, 0.004); }
+            toast(`🪨 ${TYPES[a.type].name} collapsed. ${reason}`);
+            renderAll();
+        }
+
+        function cancelSession() {
+            state.active = null;
+            save();
+            stopTicking();
+            if (city) city.rebuild();
+            toast("Session cancelled. No harm done.");
+            renderAll();
+        }
+
+        $("btnStart").addEventListener("click", () => {
+            const a = state.active;
+            if (!a) return startSession();
+            if (Date.now() - a.start < CANCEL_MS) return cancelSession();
+            if (confirm(`Give up? Your ${TYPES[a.type].name} will turn into ruins that stay in your city.`)) {
+                failSession("You gave up early.");
+            }
+        });
+
+        /* =========================================================
+           UI RENDERING
+           ========================================================= */
+        function renderSetup() {
+            const a = state.active;
+            $("setup").classList.toggle("hidden", !!a);
+            const info = unlockInfo();
+            const banked = state.bankedMinutes || 0;
+            const budget = state.duration + banked;  // what you'll have to spend when this session ends
+            const type = a ? a.type : typeForMinutes(budget, info);
+            $("buildIcon").textContent = TYPES[type].icon;
+            $("buildName").textContent = (a ? "Building " : "") + TYPES[type].name;
+
+            const btn = $("btnStart");
+            btn.classList.toggle("primary", !a);
+            btn.classList.toggle("danger", !!a);
+
+            if (!a) {
+                btn.textContent = "Start building";
+                $("timeText").textContent = fmtClock(state.duration * 60000);
+                $("ringFg").style.strokeDashoffset = RING_C;
+                $("durLabel").textContent = state.duration + " min";
+                $("dur").value = state.duration;
+                $("hint").textContent = `Focus for ${state.duration} minutes`
+                    + (banked ? ` (+${banked} banked)` : "")
+                    + `, then spend ${budget} minutes on buildings, up to ${TYPES[type].icon} ${TYPES[type].name}.`;
+            } else {
+                $("hint").textContent = a.strict
+                    ? "Deep focus is on. Stay on this tab until the build finishes."
+                    : "Keep going. Your build finishes when the timer ends.";
+            }
+
+            // tier buttons: highlight the default, grey out locked ones and say how to unlock them
+            document.querySelectorAll(".tier").forEach(el => {
+                const key = el.dataset.type, t = TYPES[key], locked = !isUnlocked(key, info);
+                el.classList.toggle("on", key === type);
+                el.classList.toggle("locked", locked);
+                el.classList.toggle("avail", !locked && budget >= t.min);
+                el.querySelector(".m").textContent = locked ? "🔒" + shortUnlockText(key) : t.min + "m";
+                el.title = locked ? `${t.name}: ${unlockText(key)}`
+                    : `${t.name}: costs ${t.min} minutes${t.size === 2 ? " · takes 2×2 tiles" : ""}`;
+            });
+
+            // banked minutes
+            $("bankNote").classList.toggle("hidden", !banked);
+            $("bankNote").textContent = `🏦 ${banked} min banked · added to your next build`;
+
+            const banner = $("focusBanner");
+            banner.classList.toggle("hidden", !a);
+            if (a) banner.textContent = `🏗 Building a ${TYPES[a.type].name}${a.tag ? " · " + a.tag : ""}${a.strict ? " · stay on this tab" : ""}`;
+        }
+
+        function renderStats() {
+            const st = computeStats();
+            $("stToday").textContent = fmtMin(st.today);
+            $("stWeek").textContent = fmtMin(st.week);
+            $("stLife").textContent = (st.lifetime / 60).toFixed(st.lifetime < 600 ? 1 : 0) + "h";
+            $("stStreak").textContent = st.streak;
+
+            const goalMin = state.weeklyGoal * 60;
+            const pct = Math.min(100, st.week / goalMin * 100);
+            $("goalBar").style.width = pct + "%";
+            $("goal").value = state.weeklyGoal;
+            $("goalNote").textContent = pct >= 100
+                ? "🎉 Weekly goal achieved!"
+                : `${Math.round(pct)}% · ${fmtMin(goalMin - st.week)} to go this week`;
+
+            const week = $("week");
+            week.replaceChildren();
+            const maxM = Math.max(60, goalMin / 7, ...st.weekDays);
+            const todayIdx = (new Date().getDay() + 6) % 7;
+            "MTWTFSS".split("").forEach((d, i) => {
+                const day = document.createElement("div");
+                day.className = "day" + (i === todayIdx ? " today" : "");
+                day.title = fmtMin(st.weekDays[i]);
+                const col = document.createElement("div");
+                col.className = "col";
+                col.style.height = Math.max(4, st.weekDays[i] / maxM * 70) + "px";
+                const lbl = document.createElement("div");
+                lbl.className = "d";
+                lbl.textContent = d;
+                day.append(col, lbl);
+                week.appendChild(day);
+            });
+
+            const built = state.buildings.filter(b => b.type !== "ruin");
+            const pop = built.reduce((a, b) => a + TYPES[b.type].pop, 0);
+            $("chipPop").textContent = `👥 ${pop} residents`;
+            $("chipBuildings").textContent = `🏗 ${built.length} built`;
+            $("chipHall").textContent = `🏛 Town Hall Lv ${hallLevel()}`;
+            $("citySub").textContent = state.userName
+                ? `${possessive(state.userName)} City`
+                : "Stay focused. Watch your city grow.";
+        }
+
+        // "Jason" -> "Jason's", "James" -> "James'"
+        function possessive(name) {
+            return /s$/i.test(name) ? name + "'" : name + "'s";
+        }
+
+        function renderHistory() {
+            const list = $("history");
+            list.replaceChildren();
+            const recent = state.sessions.slice(-8).reverse();
+            if (!recent.length) {
+                const p = document.createElement("p");
+                p.className = "empty";
+                p.textContent = "No sessions yet. Start your first build!";
+                list.appendChild(p);
+            }
+            for (const s of recent) {
+                const li = document.createElement("li");
+                if (!s.ok) li.className = "fail";
+                const e = document.createElement("span");
+                e.className = "e";
+                e.textContent = !s.ok ? "🪨" : s.banked ? "🏦" : TYPES[s.type].icon;
+                const t = document.createElement("div");
+                t.className = "t";
+                const b = document.createElement("b");
+                b.textContent = s.tag || (!s.ok ? "Abandoned " + TYPES[s.type].name.toLowerCase()
+                    : s.banked ? "Banked minutes" : TYPES[s.type].name);
+                const small = document.createElement("small");
+                small.textContent = s.legacy ? "Before the update" : fmtDate(s.date) + (s.manual ? " · logged" : "");
+                t.append(b, small);
+                const m = document.createElement("span");
+                m.className = "m";
+                m.textContent = fmtMin(s.minutes);
+                li.append(e, t, m);
+                list.appendChild(li);
+            }
+
+            const tags = [...new Set(state.sessions.map(s => s.tag).filter(Boolean))].slice(-12);
+            $("tagList").replaceChildren(...tags.map(t => { const o = document.createElement("option"); o.value = t; return o; }));
+        }
+
+        // The "what should go here?" pop-up shown after a finished session
+        function renderChooser() {
+            const pb = state.pendingBuild;
+            $("chooser").classList.toggle("hidden", !pb);
+            if (!pb) return;
+
+            const info = unlockInfo();
+            $("chooserTitle").textContent = pb.built ? "🏗 Keep building?" : "🎉 Build complete! What goes here?";
+            $("chooserBudget").textContent = `${pb.budget} min left to spend`;
+            let sub = `${fmtMin(pb.minutes)} of focus${pb.banked ? ` + ${pb.banked} banked` : ""}`
+                + `${pb.tag ? " · " + pb.tag : ""}. Pick a building, or press Done to bank the rest.`;
+            if (pb.newUnlocks && pb.newUnlocks.length) {
+                sub += ` New: ${pb.newUnlocks.map(k => TYPES[k].icon + " " + TYPES[k].name).join(", ")}!`;
+            }
+            $("chooserSub").textContent = sub;
+            $("btnDone").textContent = pb.budget > 0 ? `Done · bank ${pb.budget} min` : "Done";
+
+            // Each card: icon, name, cost, residents, and (if you can't build it) why not.
+            // No card gets a "selected" look; only hover and keyboard focus are styled.
+            const list = $("choices");
+            list.replaceChildren();
+            const line = (tag, cls, text) => {
+                const el = document.createElement(tag);
+                if (cls) el.className = cls;
+                el.textContent = text;
+                return el;
+            };
+            for (const key of BUILD_ORDER) {
+                const t = TYPES[key], status = buildStatus(key, pb.budget, info);
+                const btn = document.createElement("button");
+                btn.className = "choice";
+                btn.disabled = status !== "ok";
+                btn.append(
+                    line("span", "e", t.icon),
+                    line("b", "", t.name),
+                    line("small", "", `⏱ ${t.min} min${t.size === 2 ? " · 2×2 tiles" : ""}`),
+                    line("small", "", t.pop ? `👥 ${t.pop} residents` : "👥 No residents")
+                );
+                if (status === "locked") btn.append(line("small", "why", "🔒 " + unlockText(key)));
+                if (status === "short") btn.append(line("small", "why", `Need ${t.min - pb.budget} more min`));
+                btn.addEventListener("click", () => finishPendingBuild(key));
+                list.appendChild(btn);
+            }
+        }
+
+        function renderAll() { renderSetup(); renderStats(); renderHistory(); renderChooser(); }
+
+        // tier shortcut buttons (renderSetup fills in the text and locked state)
+        for (const key of BUILD_ORDER) {
+            const t = TYPES[key];
+            const btn = document.createElement("button");
+            btn.className = "tier";
+            btn.dataset.type = key;
+            btn.innerHTML = `<span class="e">${t.icon}</span><span class="m"></span>`;
+            btn.addEventListener("click", () => {
+                if (!isUnlocked(key, unlockInfo())) return toast(`${t.icon} ${t.name}: ${unlockText(key)}.`);
+                state.duration = Math.max(t.min, 10);
+                save();
+                renderSetup();
+            });
+            $("tiers").appendChild(btn);
+        }
+
+        $("dur").addEventListener("input", e => { state.duration = Number(e.target.value); save(); renderSetup(); });
+        $("tag").value = state.tag;
+        $("tag").addEventListener("input", e => { state.tag = e.target.value; save(); });
+        $("strict").checked = state.strict;
+        $("strict").addEventListener("change", e => { state.strict = e.target.checked; save(); });
+        $("goal").addEventListener("change", e => {
+            state.weeklyGoal = Phaser.Math.Clamp(Number(e.target.value) || 10, 1, 168);
+            save();
+            renderStats();
+        });
+
+        $("btnRecenter").addEventListener("click", () => { if (city) city.fit(true); });
+
+        $("btnManual").addEventListener("click", () => {
+            const minutes = Math.round(Number($("manualMin").value));
+            if (!(minutes >= 5 && minutes <= 600)) return toast("Enter between 5 and 600 minutes.");
+            if (state.active || state.pendingBuild) return toast("Finish your current build first.");
+            const tile = pickTile(state);
+            if (!tile) return toast("Your island is full! There's no room left to build.");
+            queueBuild({
+                minutes, tag: state.tag.trim(), dr: tile.dr, dc: tile.dc,
+                plannedType: typeForMinutes(minutes + (state.bankedMinutes || 0)), manual: true
+            });
+            if (city) city.rebuild();
+            renderAll(); // shows the building chooser
+        });
+
+        $("btnReset").addEventListener("click", () => {
+            if (!confirm("Reset your whole city and history? This cannot be undone.")) return;
+            [STORE_KEY, ...OLD_KEYS, "studyHours", "houseLevel", "totalStudyHours", "buildingLocations", "buildingTypes"]
+                .forEach(k => localStorage.removeItem(k));
+            state = defaultState(); // onboarded: false, so the welcome pages show after the reload
+            save();
+            location.reload();
+        });
+
+        /* =========================================================
+           ONBOARDING (first visit, or an older save without a name)
+           ========================================================= */
+        function showOnboardingStep(step) {
+            $("obStep1").classList.toggle("hidden", step !== 1);
+            $("obStep2").classList.toggle("hidden", step !== 2);
+            $("obDot1").classList.toggle("on", step === 1);
+            $("obDot2").classList.toggle("on", step === 2);
+            if (step === 2) {
+                $("obHello").textContent = `Nice to meet you, ${$("obName").value.trim()}!`;
+                $("obErr").classList.add("hidden");
+                $("obGoal").focus();
+            } else {
+                $("obName").focus();
+            }
+        }
+
+        function startOnboarding() {
+            $("obName").value = state.userName || "";
+            $("obGoal").value = state.weeklyGoal || 10; // older saves keep their goal
+            $("obNext").disabled = !$("obName").value.trim();
+            $("onboard").classList.remove("hidden");
+            showOnboardingStep(1);
+        }
+
+        function finishOnboarding() {
+            const goal = Number($("obGoal").value);
+            if (!Number.isInteger(goal) || goal < 1 || goal > 168) {
+                $("obErr").classList.remove("hidden");
+                return;
+            }
+            state.userName = $("obName").value.trim().slice(0, 24);
+            state.weeklyGoal = goal;
+            state.onboarded = true;
+            save();
+            $("onboard").classList.add("hidden");
+            renderAll();
+            toast(`Welcome, ${state.userName}! Let's build your city.`);
+        }
+
+        $("obName").addEventListener("input", () => { $("obNext").disabled = !$("obName").value.trim(); });
+        $("obName").addEventListener("keydown", e => { if (e.key === "Enter" && $("obName").value.trim()) showOnboardingStep(2); });
+        $("obNext").addEventListener("click", () => showOnboardingStep(2));
+        $("obBack").addEventListener("click", () => showOnboardingStep(1));
+        $("obGoal").addEventListener("keydown", e => { if (e.key === "Enter") finishOnboarding(); });
+        $("obStart").addEventListener("click", finishOnboarding);
+
+        /* =========================================================
+           TOAST + SOUND
+           ========================================================= */
+        let toastTimer = null;
+        function toast(msg) {
+            const t = $("toast");
+            t.textContent = msg;
+            t.classList.add("show");
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => t.classList.remove("show"), 4200);
+        }
+
+        function chime() {
+            try {
+                const ac = new (window.AudioContext || window.webkitAudioContext)();
+                [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+                    const o = ac.createOscillator(), g = ac.createGain();
+                    const t0 = ac.currentTime + i * 0.12;
+                    o.type = "sine";
+                    o.frequency.value = f;
+                    g.gain.setValueAtTime(0.0001, t0);
+                    g.gain.exponentialRampToValueAtTime(0.16, t0 + 0.02);
+                    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.7);
+                    o.connect(g).connect(ac.destination);
+                    o.start(t0);
+                    o.stop(t0 + 0.75);
+                });
+            } catch (e) { }
+        }
+
+        /* =========================================================
+           BOOT
+           ========================================================= */
+        ensureGrid(state);
+        save();
+        renderAll();
+        if (state.active && !checkAway()) startTicking();
+        if (!state.onboarded) startOnboarding();
+    </script>
+</body>
+
+</html>
