@@ -23,7 +23,9 @@
             --sky: #8ED1E6;
         }
 
-        * { box-sizing: border-box; }
+        * {
+            box-sizing: border-box;
+        }
 
         body {
             margin: 0;
@@ -34,7 +36,10 @@
             overflow: hidden;
         }
 
-        .app { display: flex; height: 100vh; }
+        .app {
+            display: flex;
+            height: 100vh;
+        }
 
         /* ---------- City view ---------- */
         .city-wrap {
@@ -45,8 +50,14 @@
             overflow: hidden;
         }
 
-        #city { position: absolute; inset: 0; }
-        #city canvas { display: block; }
+        #city {
+            position: absolute;
+            inset: 0;
+        }
+
+        #city canvas {
+            display: block;
+        }
 
         .city-hud {
             position: absolute;
@@ -76,7 +87,12 @@
             text-shadow: 0 1px 0 rgba(40, 110, 140, .4);
         }
 
-        .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+        .chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: flex-end;
+        }
 
         .chip {
             background: rgba(255, 255, 255, .85);
@@ -109,7 +125,9 @@
             box-shadow: 0 2px 0 rgba(40, 110, 140, .2);
         }
 
-        .icon-btn:hover { background: #fff; }
+        .icon-btn:hover {
+            background: #fff;
+        }
 
         .focus-banner {
             position: absolute;
@@ -141,10 +159,19 @@
             transform: translate(-50%, calc(-100% - 14px));
         }
 
-        .tooltip b { font-size: 15px; display: block; }
-        .tooltip span { color: var(--muted); display: block; }
+        .tooltip b {
+            font-size: 15px;
+            display: block;
+        }
 
-        .hidden { display: none !important; }
+        .tooltip span {
+            color: var(--muted);
+            display: block;
+        }
+
+        .hidden {
+            display: none !important;
+        }
 
         /* ---------- Side panel ---------- */
         .panel {
@@ -174,11 +201,28 @@
             color: var(--muted);
         }
 
-        .timer-card { text-align: center; }
+        .timer-card {
+            text-align: center;
+        }
 
-        .ring-wrap { position: relative; width: 210px; height: 210px; margin: 4px auto 10px; }
-        .ring { width: 100%; height: 100%; transform: rotate(-90deg); }
-        .ring-bg { fill: #F4EFE4; stroke: #EDE5D3; stroke-width: 12; }
+        .ring-wrap {
+            position: relative;
+            width: 210px;
+            height: 210px;
+            margin: 4px auto 10px;
+        }
+
+        .ring {
+            width: 100%;
+            height: 100%;
+            transform: rotate(-90deg);
+        }
+
+        .ring-bg {
+            fill: #F4EFE4;
+            stroke: #EDE5D3;
+            stroke-width: 12;
+        }
 
         .ring-fg {
             fill: none;
@@ -197,9 +241,23 @@
             justify-content: center;
         }
 
-        .build-icon { font-size: 38px; line-height: 1; }
-        .time { font-size: 44px; font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: 1px; }
-        .build-name { font-weight: 800; color: var(--muted); font-size: 14px; }
+        .build-icon {
+            font-size: 38px;
+            line-height: 1;
+        }
+
+        .time {
+            font-size: 44px;
+            font-weight: 900;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: 1px;
+        }
+
+        .build-name {
+            font-weight: 800;
+            color: var(--muted);
+            font-size: 14px;
+        }
 
         .lbl {
             display: flex;
@@ -209,9 +267,17 @@
             margin-bottom: 6px;
         }
 
-        input[type=range] { width: 100%; accent-color: var(--green); }
+        input[type=range] {
+            width: 100%;
+            accent-color: var(--green);
+        }
 
-        .tiers { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin: 8px 0 12px; }
+        .tiers {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 5px;
+            margin: 8px 0 12px;
+        }
 
         .tier {
             border: 2px solid var(--line);
@@ -225,12 +291,36 @@
             cursor: pointer;
         }
 
-        .tier .e { display: block; font-size: 18px; }
-        .tier .m { white-space: nowrap; }
-        .tier.avail { color: var(--ink); }
-        .tier.on { border-color: var(--green); color: var(--green-d); background: #F1F9F2; }
-        .tier.locked { background: #F6F2EA; border-style: dashed; color: #A9A397; font-size: 11px; }
-        .tier.locked .e { filter: grayscale(1); opacity: .45; }
+        .tier .e {
+            display: block;
+            font-size: 18px;
+        }
+
+        .tier .m {
+            white-space: nowrap;
+        }
+
+        .tier.avail {
+            color: var(--ink);
+        }
+
+        .tier.on {
+            border-color: var(--green);
+            color: var(--green-d);
+            background: #F1F9F2;
+        }
+
+        .tier.locked {
+            background: #F6F2EA;
+            border-style: dashed;
+            color: #A9A397;
+            font-size: 11px;
+        }
+
+        .tier.locked .e {
+            filter: grayscale(1);
+            opacity: .45;
+        }
 
         /* ---------- Building chooser (after a session) ---------- */
         .modal {
@@ -254,10 +344,24 @@
             box-shadow: 0 20px 50px rgba(30, 60, 80, .3);
         }
 
-        .modal-card h2 { margin: 0 0 4px; font-size: 22px; font-weight: 900; }
-        .modal-card p { margin: 0 0 14px; color: var(--muted); font-size: 14px; font-weight: 700; }
+        .modal-card h2 {
+            margin: 0 0 4px;
+            font-size: 22px;
+            font-weight: 900;
+        }
 
-        .choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+        .modal-card p {
+            margin: 0 0 14px;
+            color: var(--muted);
+            font-size: 14px;
+            font-weight: 700;
+        }
+
+        .choices {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 8px;
+        }
 
         .choice {
             border: 2px solid var(--line);
@@ -273,23 +377,80 @@
             gap: 2px;
         }
 
-        .choice .e { font-size: 26px; line-height: 1.2; }
-        .choice b { font-size: 15px; }
-        .choice small { color: var(--muted); font-weight: 700; font-size: 12px; }
-        .choice small.why { color: var(--red); }
+        .choice .e {
+            font-size: 26px;
+            line-height: 1.2;
+        }
+
+        .choice b {
+            font-size: 15px;
+        }
+
+        .choice small {
+            color: var(--muted);
+            font-weight: 700;
+            font-size: 12px;
+        }
+
+        .choice small.why {
+            color: var(--red);
+        }
+
         /* Only hovering turns a card green. Keyboard focus gets its own dashed blue ring,
            so it never looks like "selected". */
-        .choice:hover:not(:disabled) { border-color: var(--green); background: #F1F9F2; }
-        .choice:focus { outline: none; }
-        .choice:focus-visible { outline: 3px dashed #5B8DD6; outline-offset: 2px; }
-        .choice:disabled { cursor: default; opacity: .55; background: #F6F2EA; }
-        .choice:disabled .e { filter: grayscale(1); }
+        .choice:hover:not(:disabled) {
+            border-color: var(--green);
+            background: #F1F9F2;
+        }
 
-        .budget { font-size: 26px; font-weight: 900; color: var(--green-d); margin: 2px 0 12px; }
-        .chooser-foot { display: flex; justify-content: flex-end; margin-top: 14px; }
-        .chooser-foot .btn { width: auto; margin: 0; padding: 12px 22px; font-size: 15px; }
+        .choice:focus {
+            outline: none;
+        }
 
-        .bank { margin: 8px 0 0; font-size: 13px; font-weight: 800; color: var(--green-d); background: #F1F9F2; border-radius: 10px; padding: 6px 10px; }
+        .choice:focus-visible {
+            outline: 3px dashed #5B8DD6;
+            outline-offset: 2px;
+        }
+
+        .choice:disabled {
+            cursor: default;
+            opacity: .55;
+            background: #F6F2EA;
+        }
+
+        .choice:disabled .e {
+            filter: grayscale(1);
+        }
+
+        .budget {
+            font-size: 26px;
+            font-weight: 900;
+            color: var(--green-d);
+            margin: 2px 0 12px;
+        }
+
+        .chooser-foot {
+            display: flex;
+            justify-content: flex-end;
+            margin-top: 14px;
+        }
+
+        .chooser-foot .btn {
+            width: auto;
+            margin: 0;
+            padding: 12px 22px;
+            font-size: 15px;
+        }
+
+        .bank {
+            margin: 8px 0 0;
+            font-size: 13px;
+            font-weight: 800;
+            color: var(--green-d);
+            background: #F1F9F2;
+            border-radius: 10px;
+            padding: 6px 10px;
+        }
 
         /* ---------- Onboarding (first visit) ---------- */
         .onboard {
@@ -313,20 +474,88 @@
             box-shadow: 0 4px 0 var(--line), 0 24px 60px rgba(30, 60, 80, .18);
         }
 
-        .ob-art { font-size: 54px; line-height: 1; margin-bottom: 10px; }
-        .ob-card h1 { margin: 0 0 8px; font-size: 28px; font-weight: 900; }
-        .ob-card h1 span { color: var(--green-d); letter-spacing: 2px; }
-        .ob-tag { margin: 0 0 22px; color: var(--muted); font-weight: 700; }
-        .ob-card label { display: block; text-align: left; font-weight: 800; margin-bottom: 6px; }
-        .ob-goal { display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 800; }
-        .ob-goal input { width: 96px; text-align: center; font-size: 22px; }
-        .ob-err { color: var(--red); font-weight: 700; font-size: 13px; margin: 8px 0 0; }
-        .ob-row { display: flex; gap: 10px; }
-        .ob-row .btn { flex: 1; }
-        .btn:disabled { opacity: .5; cursor: default; }
-        .ob-steps { display: flex; gap: 6px; justify-content: center; margin-top: 18px; }
-        .ob-steps i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
-        .ob-steps i.on { background: var(--green); }
+        .ob-art {
+            font-size: 54px;
+            line-height: 1;
+            margin-bottom: 10px;
+        }
+
+        .ob-card h1 {
+            margin: 0 0 8px;
+            font-size: 28px;
+            font-weight: 900;
+        }
+
+        .ob-card h1 span {
+            color: var(--green-d);
+            letter-spacing: 2px;
+        }
+
+        .ob-tag {
+            margin: 0 0 22px;
+            color: var(--muted);
+            font-weight: 700;
+        }
+
+        .ob-card label {
+            display: block;
+            text-align: left;
+            font-weight: 800;
+            margin-bottom: 6px;
+        }
+
+        .ob-goal {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            font-weight: 800;
+        }
+
+        .ob-goal input {
+            width: 96px;
+            text-align: center;
+            font-size: 22px;
+        }
+
+        .ob-err {
+            color: var(--red);
+            font-weight: 700;
+            font-size: 13px;
+            margin: 8px 0 0;
+        }
+
+        .ob-row {
+            display: flex;
+            gap: 10px;
+        }
+
+        .ob-row .btn {
+            flex: 1;
+        }
+
+        .btn:disabled {
+            opacity: .5;
+            cursor: default;
+        }
+
+        .ob-steps {
+            display: flex;
+            gap: 6px;
+            justify-content: center;
+            margin-top: 18px;
+        }
+
+        .ob-steps i {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--line);
+        }
+
+        .ob-steps i.on {
+            background: var(--green);
+        }
 
         .text-in {
             width: 100%;
@@ -339,7 +568,9 @@
             outline: none;
         }
 
-        .text-in:focus { border-color: var(--green); }
+        .text-in:focus {
+            border-color: var(--green);
+        }
 
         .toggle {
             display: flex;
@@ -352,7 +583,10 @@
             cursor: pointer;
         }
 
-        .toggle input { accent-color: var(--green); margin-top: 3px; }
+        .toggle input {
+            accent-color: var(--green);
+            margin-top: 3px;
+        }
 
         .btn {
             width: 100%;
@@ -367,20 +601,72 @@
             transition: transform .08s;
         }
 
-        .btn:active { transform: translateY(2px); }
-        .btn.primary { background: var(--green); color: #fff; box-shadow: 0 4px 0 var(--green-d); }
-        .btn.danger { background: #fff; color: var(--red); border: 2px solid #F3C8C1; box-shadow: none; }
-        .btn.small { font-size: 14px; padding: 10px; margin-top: 8px; }
-        .btn.ghost { background: #F4EFE4; color: var(--ink); }
+        .btn:active {
+            transform: translateY(2px);
+        }
 
-        .hint { margin: 8px 0 0; font-size: 13px; color: var(--muted); min-height: 1em; }
+        .btn.primary {
+            background: var(--green);
+            color: #fff;
+            box-shadow: 0 4px 0 var(--green-d);
+        }
 
-        .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-        .stat { background: #FAF6EE; border-radius: 14px; padding: 10px 12px; }
-        .stat .v { font-size: 22px; font-weight: 900; }
-        .stat .k { font-size: 12px; font-weight: 700; color: var(--muted); }
+        .btn.danger {
+            background: #fff;
+            color: var(--red);
+            border: 2px solid #F3C8C1;
+            box-shadow: none;
+        }
 
-        .goal-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 700; font-size: 14px; }
+        .btn.small {
+            font-size: 14px;
+            padding: 10px;
+            margin-top: 8px;
+        }
+
+        .btn.ghost {
+            background: #F4EFE4;
+            color: var(--ink);
+        }
+
+        .hint {
+            margin: 8px 0 0;
+            font-size: 13px;
+            color: var(--muted);
+            min-height: 1em;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .stat {
+            background: #FAF6EE;
+            border-radius: 14px;
+            padding: 10px 12px;
+        }
+
+        .stat .v {
+            font-size: 22px;
+            font-weight: 900;
+        }
+
+        .stat .k {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--muted);
+        }
+
+        .goal-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-weight: 700;
+            font-size: 14px;
+        }
 
         .goal-row input {
             width: 64px;
@@ -392,17 +678,70 @@
             text-align: center;
         }
 
-        .bar { height: 12px; background: #F2ECDF; border-radius: 99px; overflow: hidden; margin: 10px 0 4px; }
-        .bar > div { height: 100%; background: linear-gradient(90deg, #7CC48A, var(--green)); border-radius: 99px; transition: width .4s; }
-        .goal-note { font-size: 13px; color: var(--muted); }
+        .bar {
+            height: 12px;
+            background: #F2ECDF;
+            border-radius: 99px;
+            overflow: hidden;
+            margin: 10px 0 4px;
+        }
 
-        .week { display: flex; gap: 6px; align-items: flex-end; height: 90px; margin-top: 14px; }
-        .day { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
-        .day .col { width: 100%; border-radius: 8px 8px 4px 4px; background: #DCEFD9; min-height: 4px; transition: height .4s; }
-        .day.today .col { background: var(--green); }
-        .day .d { font-size: 11px; font-weight: 800; color: var(--muted); }
+        .bar>div {
+            height: 100%;
+            background: linear-gradient(90deg, #7CC48A, var(--green));
+            border-radius: 99px;
+            transition: width .4s;
+        }
 
-        .history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+        .goal-note {
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        .week {
+            display: flex;
+            gap: 6px;
+            align-items: flex-end;
+            height: 90px;
+            margin-top: 14px;
+        }
+
+        .day {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            height: 100%;
+            justify-content: flex-end;
+        }
+
+        .day .col {
+            width: 100%;
+            border-radius: 8px 8px 4px 4px;
+            background: #DCEFD9;
+            min-height: 4px;
+            transition: height .4s;
+        }
+
+        .day.today .col {
+            background: var(--green);
+        }
+
+        .day .d {
+            font-size: 11px;
+            font-weight: 800;
+            color: var(--muted);
+        }
+
+        .history {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
 
         .history li {
             display: flex;
@@ -414,19 +753,67 @@
             font-size: 14px;
         }
 
-        .history li .e { font-size: 20px; }
-        .history li .t { flex: 1; min-width: 0; }
-        .history li .t b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .history li .t small { color: var(--muted); font-weight: 700; }
-        .history li .m { font-weight: 900; }
-        .history li.fail { opacity: .6; }
-        .history li.fail .m { text-decoration: line-through; }
-        .empty { color: var(--muted); font-size: 14px; margin: 0; }
+        .history li .e {
+            font-size: 20px;
+        }
 
-        details.card summary { cursor: pointer; font-weight: 800; color: var(--muted); font-size: 14px; }
-        .row { display: flex; gap: 8px; margin-top: 10px; }
-        .row .text-in { flex: 1; }
-        .row .btn { width: auto; margin: 0; padding: 10px 16px; }
+        .history li .t {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .history li .t b {
+            display: block;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .history li .t small {
+            color: var(--muted);
+            font-weight: 700;
+        }
+
+        .history li .m {
+            font-weight: 900;
+        }
+
+        .history li.fail {
+            opacity: .6;
+        }
+
+        .history li.fail .m {
+            text-decoration: line-through;
+        }
+
+        .empty {
+            color: var(--muted);
+            font-size: 14px;
+            margin: 0;
+        }
+
+        details.card summary {
+            cursor: pointer;
+            font-weight: 800;
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .row {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .row .text-in {
+            flex: 1;
+        }
+
+        .row .btn {
+            width: auto;
+            margin: 0;
+            padding: 10px 16px;
+        }
 
         .toast {
             position: fixed;
@@ -443,14 +830,36 @@
             max-width: calc(100vw - 32px);
         }
 
-        .toast.show { transform: translate(-50%, 0); }
+        .toast.show {
+            transform: translate(-50%, 0);
+        }
 
         @media (max-width: 860px) {
-            body { overflow: auto; height: auto; }
-            .app { flex-direction: column; height: auto; }
-            .city-wrap { height: 58vh; flex: none; }
-            .panel { width: 100%; border-left: 0; border-top: 1px solid var(--line); padding: 16px; }
-            .brand .logo { font-size: 26px; }
+            body {
+                overflow: auto;
+                height: auto;
+            }
+
+            .app {
+                flex-direction: column;
+                height: auto;
+            }
+
+            .city-wrap {
+                height: 58vh;
+                flex: none;
+            }
+
+            .panel {
+                width: 100%;
+                border-left: 0;
+                border-top: 1px solid var(--line);
+                padding: 16px;
+            }
+
+            .brand .logo {
+                font-size: 26px;
+            }
         }
     </style>
 </head>
@@ -506,7 +915,7 @@
                     <datalist id="tagList"></datalist>
 
                     <label class="toggle">
-                        <input type="checkbox" id="strict" checked>
+                        <input type="checkbox" id="strict">
                         <span><b>Deep focus</b>: if you leave this tab for more than 10 seconds, the building
                             collapses into ruins.</span>
                     </label>
@@ -520,10 +929,22 @@
             <section class="card">
                 <h3>Progress</h3>
                 <div class="stats">
-                    <div class="stat"><div class="v" id="stToday">0m</div><div class="k">Today</div></div>
-                    <div class="stat"><div class="v" id="stWeek">0m</div><div class="k">This week</div></div>
-                    <div class="stat"><div class="v" id="stLife">0h</div><div class="k">Lifetime</div></div>
-                    <div class="stat"><div class="v" id="stStreak">0</div><div class="k">Day streak 🔥</div></div>
+                    <div class="stat">
+                        <div class="v" id="stToday">0m</div>
+                        <div class="k">Today</div>
+                    </div>
+                    <div class="stat">
+                        <div class="v" id="stWeek">0m</div>
+                        <div class="k">This week</div>
+                    </div>
+                    <div class="stat">
+                        <div class="v" id="stLife">0h</div>
+                        <div class="k">Lifetime</div>
+                    </div>
+                    <div class="stat">
+                        <div class="v" id="stStreak">0</div>
+                        <div class="k">Day streak 🔥</div>
+                    </div>
                 </div>
             </section>
 
@@ -532,7 +953,9 @@
                     <span>Weekly goal</span>
                     <span><input type="number" id="goal" min="1" max="168" value="10"> hrs</span>
                 </div>
-                <div class="bar"><div id="goalBar" style="width:0%"></div></div>
+                <div class="bar">
+                    <div id="goalBar" style="width:0%"></div>
+                </div>
                 <div class="goal-note" id="goalNote"></div>
                 <div class="week" id="week"></div>
             </section>
@@ -628,32 +1051,32 @@
         //   pop:    residents who live there (public buildings have none)
         //   size:   2 means the building covers 2x2 tiles
         const TYPES = {
-            grove:      { name: "Grove",            icon: "🌳", min: 10, height: 34,  pop: 0 },
-            park:       { name: "Park",             icon: "🌷", min: 15, height: 34,  pop: 0,  unlock: { hours: 2 } },
-            fountain:   { name: "Fountain",         icon: "⛲", min: 15, height: 40,  pop: 0,  unlock: { hours: 5 } },
-            house:      { name: "Cottage",          icon: "🏠", min: 20, height: 62,  pop: 4 },
-            basketball: { name: "Basketball court", icon: "🏀", min: 20, height: 34,  pop: 0,  unlock: { hours: 3 } },
-            tennis:     { name: "Tennis court",     icon: "🎾", min: 25, height: 30,  pop: 0,  unlock: { hours: 6 } },
-            market:     { name: "Market",           icon: "🧺", min: 30, height: 44,  pop: 2,  unlock: { hours: 8 } },
-            shop:       { name: "Café",             icon: "☕", min: 35, height: 56,  pop: 2 },
-            school:     { name: "School",           icon: "🏫", min: 45, height: 80,  pop: 0,  unlock: { hall: 2 } },
-            apartment:  { name: "Apartments",       icon: "🏢", min: 50, height: 120, pop: 24 },
-            library:    { name: "Library",          icon: "📚", min: 60, height: 80,  pop: 0,  unlock: { hall: 3 } },
-            hospital:   { name: "Hospital",         icon: "🏥", min: 70, height: 96,  pop: 0,  unlock: { hall: 3 } },
-            tower:      { name: "Tower",            icon: "🏙️", min: 75, height: 195, pop: 60 },
-            stadium:    { name: "Stadium",          icon: "🏟️", min: 90, height: 70,  pop: 0,  unlock: { hall: 4 }, size: 2 },
-            ruin:       { name: "Ruins",            icon: "🪨", min: 0,  height: 24,  pop: 0 }
+            grove: { name: "Grove", icon: "🌳", min: 10, height: 34, pop: 0 },
+            park: { name: "Park", icon: "🌷", min: 15, height: 34, pop: 0, unlock: { hours: 2 } },
+            fountain: { name: "Fountain", icon: "⛲", min: 15, height: 40, pop: 0, unlock: { hours: 5 } },
+            house: { name: "Cottage", icon: "🏠", min: 20, height: 62, pop: 4 },
+            basketball: { name: "Basketball court", icon: "🏀", min: 20, height: 34, pop: 0, unlock: { hours: 3 } },
+            tennis: { name: "Tennis court", icon: "🎾", min: 25, height: 30, pop: 0, unlock: { hours: 6 } },
+            market: { name: "Market", icon: "🧺", min: 30, height: 44, pop: 2, unlock: { hours: 8 } },
+            shop: { name: "Café", icon: "☕", min: 35, height: 56, pop: 2 },
+            school: { name: "School", icon: "🏫", min: 45, height: 80, pop: 0, unlock: { hall: 2 } },
+            apartment: { name: "Apartments", icon: "🏢", min: 50, height: 120, pop: 24 },
+            library: { name: "Library", icon: "📚", min: 60, height: 80, pop: 0, unlock: { hall: 3 } },
+            hospital: { name: "Hospital", icon: "🏥", min: 70, height: 96, pop: 0, unlock: { hall: 3 } },
+            tower: { name: "Tower", icon: "🏙️", min: 75, height: 195, pop: 60 },
+            stadium: { name: "Stadium", icon: "🏟️", min: 90, height: 70, pop: 0, unlock: { hall: 4 }, size: 2 },
+            ruin: { name: "Ruins", icon: "🪨", min: 0, height: 24, pop: 0 }
         };
         // Every buildable type, from cheapest to most expensive
         const BUILD_ORDER = ["grove", "park", "fountain", "house", "basketball", "tennis", "market", "shop",
-                             "school", "apartment", "library", "hospital", "tower", "stadium"];
+            "school", "apartment", "library", "hospital", "tower", "stadium"];
 
         // Soft Tildown-style pastel palette
         const WALLS = [0xF6E7CB, 0xF3D9D2, 0xDDEBD8, 0xE5E0F3, 0xFBE8B8];
         const ROOFS = [0xE07A5F, 0x5B8DD6, 0x6FAF73, 0xC46BAE, 0xE0A24A];
         const APT_WALLS = [0xD9DFE8, 0xEBD8C6, 0xCFE0D6, 0xE6D9EE, 0xF1E3C2];
         const HALL_ROOFS = [0xC65B50, 0x4287F5, 0x8E6CD1, 0xE0A24A, 0x2FA38A,   // levels 1-5
-                            0xD9608F, 0x3FA7B5, 0xB0703C, 0x6C7BD9, 0xD4AF37];  // levels 6-10
+            0xD9608F, 0x3FA7B5, 0xB0703C, 0x6C7BD9, 0xD4AF37];  // levels 6-10
         const WIN = 0xA7DDF2, WIN_R = 0x7FBCD8, WIN_LIT = 0xFFE29A, DOOR = 0x8A5A44;
 
         /* =========================================================
@@ -667,7 +1090,7 @@
                 sessions: [],     // {date, minutes, tag, ok, type, manual?, legacy?}
                 buildings: [],    // {id, type, dr, dc, minutes, tag, date, variant, size?}
                 weeklyGoal: 10,
-                strict: true,
+                strict: false,
                 duration: 25,
                 tag: "",
                 active: null,     // running focus session
@@ -1377,7 +1800,7 @@
                     // corners and dead ends get a rounded middle; dead-end streets get a turning circle
                     const r = links.length <= 1 && kind === "road" ? w * 1.2 : w, cut = r * 0.45;
                     poly(g, col, [lp(-r, -r + cut), lp(-r + cut, -r), lp(r - cut, -r), lp(r, -r + cut),
-                                  lp(r, r - cut), lp(r - cut, r), lp(-r + cut, r), lp(-r, r - cut)]);
+                    lp(r, r - cut), lp(r - cut, r), lp(-r + cut, r), lp(-r, r - cut)]);
                 }
                 // one arm toward each joined neighbour
                 for (const [a, b] of links) {
@@ -1410,7 +1833,7 @@
         function entranceSide(b) {
             if ((b.size || 1) !== 1) return null;
             const side = DIRS.find(([a, c]) => isStreet(state, b.dr + a, b.dc + c))
-                      || DIRS.find(([a, c]) => isNetwork(state, b.dr + a, b.dc + c));
+                || DIRS.find(([a, c]) => isNetwork(state, b.dr + a, b.dc + c));
             return side ? [side[0], side[1], reachToward(b.dr + side[0], b.dc + side[1])] : null;
         }
 
@@ -2540,7 +2963,7 @@
             else spot = pickTile(state);
             if (!spot) {
                 return toast(t.size === 2 ? "There's no room for a 2×2 building yet. Pick something smaller."
-                                          : "Your island is full! There's no room left to build.");
+                    : "Your island is full! There's no room left to build.");
             }
             if (t.size !== 2 && spot.dr === pb.dr && spot.dc === pb.dc) pb.siteUsed = true;
 
