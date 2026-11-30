@@ -1082,6 +1082,7 @@
         /* =========================================================
            STATE (localStorage)
            ========================================================= */
+        let plazaMoved = 0; // buildings moved by the one-time roundabout upgrade (for a message at start-up)
         let state = loadState();
         let city = null; // Phaser scene once ready
 
@@ -1102,7 +1103,8 @@
                 version: SAVE_VERSION,
                 roadSeed: newSeed(),  // drives all the randomness in the road layout
                 roads: {},            // { "dr,dc": "road" | "path" }
-                roadRadius: 0         // roads have been generated out to this ring
+                roadRadius: 0,        // roads have been generated out to this ring
+                plaza: 0              // 1 = the ring around the Town Hall is a roundabout (set when ring 1 is made)
             };
         }
 
@@ -1115,6 +1117,7 @@
                     const s = Object.assign(defaultState(), JSON.parse(raw));
                     if (key === "ascend.v2") migrateFromV2(s);  // v2 -> v3
                     if (key !== STORE_KEY) migrateToV4(s);      // v3 -> v4
+                    plazaMoved = migrateToPlaza(s);             // adds the downtown roundabout
                     return s;
                 } catch (e) { /* try the next one */ }
             }
@@ -1188,6 +1191,44 @@
             s.version = SAVE_VERSION;
         }
 
+        // Downtown upgrade: the 8 tiles around the Town Hall become a roundabout and plaza.
+        // Cities made before this have buildings there, so those buildings move to the
+        // nearest free lots (same id, type, minutes, date and look). A construction site
+        // there moves too. If anything goes wrong the save is left exactly as it was.
+        // Returns how many buildings moved.
+        function migrateToPlaza(s) {
+            if (s.plaza || s.roadRadius < 1) return 0; // already done, or a brand-new city (gets it anyway)
+            const backup = JSON.stringify(s);
+            try {
+                const inRing1 = b => footprint(b).some(([r, c]) => ringOf(r, c) === 1);
+                const moving = s.buildings.filter(inRing1).sort((a, b) => a.id - b.id);
+                s.buildings = s.buildings.filter(b => !inRing1(b));
+                for (const [dr, dc] of ring1Tiles()) s.roads[keyOf(dr, dc)] = "road";
+                s.plaza = 1;
+
+                const pb = s.pendingBuild;
+                for (const site of [s.active, pb && !pb.siteUsed ? pb : null]) {
+                    if (!site || ringOf(site.dr, site.dc) !== 1) continue;
+                    const t = pickTile(s);
+                    if (!t) throw new Error("no room for the construction site");
+                    site.dr = t.dr; site.dc = t.dc;
+                }
+                for (const b of moving) {
+                    const t = b.size === 2 ? findLot2(s, { dr: b.dr, dc: b.dc }) : pickTile(s);
+                    if (!t) throw new Error("no room for " + b.type);
+                    b.dr = t.dr; b.dc = t.dc;
+                    s.buildings.push(b);
+                }
+                ensureGrid(s);
+                return moving.length;
+            } catch (e) {
+                const old = JSON.parse(backup);
+                for (const k of Object.keys(s)) delete s[k];
+                Object.assign(s, old);
+                return 0;
+            }
+        }
+
         /* =========================================================
            CITY GRID + ROAD NETWORK
            Tiles are addressed by (dr, dc) offsets from the town hall.
@@ -1198,6 +1239,12 @@
         function ringOf(dr, dc) { return Math.max(Math.abs(dr), Math.abs(dc)); }
         function isHall(dr, dc) { return dr === 0 && dc === 0; }
         function iso(dr, dc) { return { x: (dc - dr) * HW, y: (dc + dr) * HH }; }
+
+        // The roundabout: the 8 tiles around the Town Hall (ring 1), once the city has its plaza
+        function ring1Tiles() { return [[1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1], [0, 1], [1, 1]]; }
+        function isRound(dr, dc) { return !!state.plaza && ringOf(dr, dc) === 1; }
+        // The 4 roundabout tiles straight out from the Town Hall, where the avenues join it
+        function isRoundArm(dr, dc) { return isRound(dr, dc) && (dr === 0 || dc === 0); }
 
         // A tiny random number generator that always gives the same numbers for the same seed
         // (an algorithm called "mulberry32"). Math.random() can't do that.
@@ -1315,17 +1362,27 @@
             const canRoad = (dr, dc) => isFree(s, used, dr, dc, r) && !makesBlock(dr, dc, (a, b) => isStreet(s, a, b));
             const setRoad = (dr, dc) => { s.roads[keyOf(dr, dc)] = "road"; };
 
+            // Ring 1 is always the downtown roundabout: all 8 tiles around the Town Hall
+            if (r === 1) {
+                for (const [dr, dc] of ring1Tiles()) if (!used.has(keyOf(dr, dc))) setRoad(dr, dc);
+                s.plaza = 1;
+                return;
+            }
+
             // 1. Find every street end that points into the new ring
             const tips = [];
             const inner = r - 1;
             for (let dr = -inner; dr <= inner; dr++) {
                 for (let dc = -inner; dc <= inner; dc++) {
                     if (ringOf(dr, dc) !== inner || !isStreet(s, dr, dc)) continue;
+                    // the roundabout only has exits straight out from its 4 sides (the avenues)
+                    const avenue = inner === 1 && s.plaza;
+                    if (avenue && dr !== 0 && dc !== 0) continue;
                     for (const [da, db] of DIRS) {
                         if (ringOf(dr + da, dc + db) !== r) continue;
                         tips.push({
-                            dr: dr + da, dc: dc + db, da, db,
-                            straight: isHall(dr, dc) || isStreet(s, dr - da, dc - db), // keeps going the same way
+                            dr: dr + da, dc: dc + db, da, db, avenue,
+                            straight: avenue || isHall(dr, dc) || isStreet(s, dr - da, dc - db), // keeps going the same way
                             branch: isStraightPiece(s, dr, dc)                         // a side street off a straight road
                         });
                     }
@@ -1335,7 +1392,7 @@
             // 2. Extend streets: usually straight on, sometimes a new side street
             const added = [];
             for (const t of tips) {
-                const chance = t.straight ? 0.8 : (t.branch ? 0.15 : 0);
+                const chance = t.avenue ? 1 : t.straight ? 0.8 : (t.branch ? 0.15 : 0);
                 if (rand() < chance && canRoad(t.dr, t.dc)) { setRoad(t.dr, t.dc); added.push(t); }
             }
             // Never let the town stop growing: make sure at least 2 streets reach the new ring
@@ -1742,31 +1799,96 @@
             G.glowFill = function (color, alpha) { return rawFill.call(this, color, alpha); }; // untinted light
         })();
 
-        // Street lamps stand on every other straight piece of street, alternating sides.
-        // Returns [{dr, dc, x, y}] where x, y is the lamp's offset from the tile centre in pixels.
-        function lampSpots(s) {
-            const spots = [];
+        // Faster circles. Phaser draws every circle with ~100 points and re-triangulates it every
+        // frame, even a 2-pixel flower. Here a circle or ellipse gets only as many corners as its
+        // size needs (8 to 28) and is drawn as a fan of triangles, which the GPU draws directly.
+        // Only used with WebGL; the Canvas renderer keeps Phaser's own drawing (it would show seams).
+        (function fastCircles() {
+            const G = Phaser.GameObjects.Graphics.prototype;
+            const rawCircle = G.fillCircle, rawEllipse = G.fillEllipse;
+            const tables = {};
+            const table = n => tables[n] || (tables[n] = Array.from({ length: n + 1 }, (_, i) => [Math.cos(i / n * Math.PI * 2), Math.sin(i / n * Math.PI * 2)]));
+            const isWebGL = g => g.scene && g.scene.sys.game.renderer.type === Phaser.WEBGL;
+            function fan(g, x, y, rx, ry) {
+                const t = table(Phaser.Math.Clamp(Math.round(Math.max(rx, ry) * 0.9) + 6, 8, 28));
+                for (let i = 0; i < t.length - 1; i++) {
+                    g.fillTriangle(x, y, x + t[i][0] * rx, y + t[i][1] * ry, x + t[i + 1][0] * rx, y + t[i + 1][1] * ry);
+                }
+                return g;
+            }
+            G.fillCircle = function (x, y, r) { return isWebGL(this) ? fan(this, x, y, r, r) : rawCircle.call(this, x, y, r); };
+            G.fillEllipse = function (x, y, w, h, smooth) { return isWebGL(this) ? fan(this, x, y, w / 2, h / 2) : rawEllipse.call(this, x, y, w, h, smooth); };
+        })();
+
+        // Street furniture: lamps, trees along the avenues and the plaza's trees, lamps and benches.
+        // Returns groups of items that stand together (one roadside of one tile, or one item on
+        // the plaza); each group becomes one depth-sorted object.
+        //   group: { u, v, items: [{ kind: "lamp" | "tree" | "bench", u, v }] }  (u, v = grid position)
+        function streetItems(s) {
+            const groups = [];
             for (const k in s.roads) {
                 if (s.roads[k] !== "road") continue;
                 const [dr, dc] = k.split(",").map(Number);
-                if (isHall(dr, dc) || ((dr + dc) & 1)) continue;
+                if (isHall(dr, dc) || isRound(dr, dc)) continue;
                 const links = DIRS.filter(([a, b]) => isStreet(s, dr + a, dc + b));
                 if (links.length !== 2 || links[0][0] !== -links[1][0] || links[0][1] !== -links[1][1]) continue;
-                const side = (((dr + dc) >> 1) & 1) ? 0.42 : -0.42;
-                const [a, b] = links[0][0] ? [0, side] : [side, 0]; // step sideways off the road
-                spots.push({ dr, dc, x: (b - a) * HW, y: (a + b) * HH, front: side > 0 });
+                const alongDc = !links[0][0];                       // the street runs along dc
+                // avenues: the streets running straight out from the roundabout get rows of trees
+                const avenue = s.plaza && ((dr === 0 && alongDc) || (dc === 0 && !alongDc));
+                const lampSide = ((dr + dc) & 1) ? 0 : ((((dr + dc) >> 1) & 1) ? 1 : -1); // every other tile
+                for (const side of [-1, 1]) {
+                    const at = (off, along) => alongDc ? { u: dr + side * off, v: dc + along } : { u: dr + along, v: dc + side * off };
+                    const items = [];
+                    if (avenue) items.push({ kind: "tree", ...at(0.43, -0.18) });
+                    if (side === lampSide) items.push({ kind: "lamp", ...at(0.42, avenue ? 0.22 : 0) });
+                    if (items.length) groups.push({ ...items[0], items });
+                }
             }
-            return spots;
+            if (s.plaza) {
+                // the plaza's four corners: two trees, a lamp and a bench each
+                for (const [su, sv] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+                    for (const item of [
+                        { kind: "tree", u: su * 1.36, v: sv * 0.68 },
+                        { kind: "tree", u: su * 0.68, v: sv * 1.36 },
+                        { kind: "lamp", u: su * 1.3, v: sv * 1.3 },
+                        { kind: "bench", u: su * 1.42, v: sv * 1.02 }
+                    ]) groups.push({ ...item, items: [item] });
+                }
+            }
+            return groups;
         }
 
-        function drawLamp(g) {
-            g.fillStyle(0x1F3D26, 0.18); g.fillEllipse(2, 0.5, 6, 2.5);   // shadow
-            g.lineStyle(1.6, 0x6B7280, 1); g.lineBetween(0, 0, 0, -17);    // post
-            g.fillStyle(0x5A6070, 1); g.fillRect(-2.5, -20, 5, 2);         // cap
-            g.fillStyle(WIN_LIT, 1); g.fillCircle(0, -16.5, 2.2);          // bulb (glows at night)
-            if (LIGHT.glow > 0) {                                          // halo
-                g.glowFill(LAMP_GLOW, 0.1 * LIGHT.glow); g.fillCircle(0, -16.5, 11);
-                g.glowFill(LAMP_GLOW, 0.2 * LIGHT.glow); g.fillCircle(0, -16.5, 6);
+        // A small, cheap tree for lining streets (fewer shapes than drawTree, because there are many)
+        function drawStreetTree(g, x, y, color) {
+            g.fillStyle(0x1F3D26, 0.14); g.fillRect(x - 3, y - 1, 10, 3);         // shadow
+            g.fillStyle(0x8A5A3C, 1); g.fillRect(x - 1, y - 6, 2, 6);             // trunk
+            g.fillStyle(color, 1); g.fillCircle(x, y - 11, 6);                    // crown
+            g.fillStyle(shade(color, 1.18), 1); g.fillCircle(x - 2, y - 13, 3);    // highlight
+        }
+
+        function drawBench(g, x, y) {
+            g.fillStyle(0x9B6B47, 1); g.fillRect(x - 4.5, y - 3, 9, 2);
+            g.fillRect(x - 3.5, y - 1, 1.5, 3); g.fillRect(x + 2, y - 1, 1.5, 3);
+        }
+
+        // Draw one group of street furniture (x, y = pixel offset of each item from the group anchor)
+        function drawStreetGroup(g, grp) {
+            for (const it of grp.items) {
+                const x = (it.v - grp.v - (it.u - grp.u)) * HW, y = (it.u - grp.u + it.v - grp.v) * HH;
+                if (it.kind === "tree") drawStreetTree(g, x, y, (hash(it.u * 3, it.v * 5) > 0.5) ? 0x5FA35A : 0x6DB462);
+                else if (it.kind === "bench") drawBench(g, x, y);
+                else drawLamp(g, x, y);
+            }
+        }
+
+        function drawLamp(g, x = 0, y = 0) {
+            g.fillStyle(0x1F3D26, 0.18); g.fillEllipse(x + 2, y + 0.5, 6, 2.5);   // shadow
+            g.lineStyle(1.6, 0x6B7280, 1); g.lineBetween(x, y, x, y - 17);        // post
+            g.fillStyle(0x5A6070, 1); g.fillRect(x - 2.5, y - 20, 5, 2);          // cap
+            g.fillStyle(WIN_LIT, 1); g.fillCircle(x, y - 16.5, 2.2);              // bulb (glows at night)
+            if (LIGHT.glow > 0) {                                                 // halo
+                g.glowFill(LAMP_GLOW, 0.1 * LIGHT.glow); g.fillCircle(x, y - 16.5, 11);
+                g.glowFill(LAMP_GLOW, 0.2 * LIGHT.glow); g.fillCircle(x, y - 16.5, 6);
             }
         }
 
@@ -1941,14 +2063,73 @@
                 g.lineBetween(p1.x, p1.y, p2.x, p2.y);
             } else if (junction) {
                 // zebra crossings on every arm of an intersection
-                for (const [a, b] of links) {
-                    for (const s of [-0.18, -0.06, 0.06, 0.18]) {
-                        const p1 = a ? lp(a * 0.36, s) : lp(s, b * 0.36);
-                        const p2 = a ? lp(a * 0.46, s) : lp(s, b * 0.46);
-                        g.lineBetween(p1.x, p1.y, p2.x, p2.y);
-                    }
+                for (const [a, b] of links) zebra(g, lp, a, b, 0.34, 0.47);
+            }
+        }
+
+        // A zebra crossing: thick white stripes across the arm of a road going in direction (a, b).
+        // lp(a, b) turns grid coordinates into pixels; near/far = how far along the arm it starts/ends.
+        function zebra(g, lp, a, b, near, far) {
+            const q = (t, w) => a ? lp(a * t, w) : lp(w, b * t);
+            g.fillStyle(0xFFFFFF, 0.88);
+            for (let i = 0; i < 6; i++) {
+                const w = -0.2 + i * 0.08, h = 0.022;
+                g.fillPoints([q(near, w - h), q(far, w - h), q(far, w + h), q(near, w + h)], true);
+            }
+        }
+
+        /* ----- the downtown roundabout -----
+           All in grid units around the Town Hall (u = dr, v = dc). The road is a circle
+           around the Town Hall; cars drive along its middle (radius ROUND.lane). */
+        const ROUND = { island: 0.72, inner: 0.76, lane: 1.0, outer: 1.25, edge: 1.31 };
+        const PLAZA = 0xF3EFE7, PLAZA_EDGE = 0xD9D2C4;   // cooler, lighter stone than the streets
+
+        function drawTownSquare(g, x, y) {
+            poly(g, 0xE4DCCB, [P(x, y - HH), P(x + HW, y), P(x, y + HH), P(x - HW, y)]);
+            poly(g, 0xD9CFBB, [P(x, y - HH * 0.7), P(x + HW * 0.7, y), P(x, y + HH * 0.7), P(x - HW * 0.7, y)]);
+        }
+
+        function drawRoundabout(g) {
+            const lp = (u, v) => P((v - u) * HW, (u + v) * HH);
+            const rect = (col, u0, u1, v0, v1) => poly(g, col, [lp(u0, v0), lp(u0, v1), lp(u1, v1), lp(u1, v0)]);
+            // a circle in grid units is an ellipse on screen
+            const disc = (col, r) => { g.fillStyle(col, 1); g.fillEllipse(0, 0, r * 2 * Math.SQRT2 * HW, r * 2 * Math.SQRT2 * HH); };
+            const st = ROAD_STYLE.road;
+            // avenues join at the 4 sides that have a street going outward
+            const arms = ring1Tiles().filter(([u, v]) => (u === 0 || v === 0) && roadAt(state, 2 * u, 2 * v) === "road");
+            const arm = (col, [u, v], half) => u ? rect(col, u * ROUND.lane, u * 1.5, -half, half) : rect(col, -half, half, v * ROUND.lane, v * 1.5);
+
+            // plaza paving with a border and a paving pattern
+            rect(PLAZA_EDGE, -1.5, 1.5, -1.5, 1.5);
+            rect(PLAZA, -1.45, 1.45, -1.45, 1.45);
+            g.lineStyle(1, PLAZA_EDGE, 0.5);
+            for (let t = -1; t <= 1; t += 0.5) {
+                const a = lp(t, -1.45), b = lp(t, 1.45), c = lp(-1.45, t), d = lp(1.45, t);
+                g.lineBetween(a.x, a.y, b.x, b.y);
+                g.lineBetween(c.x, c.y, d.x, d.y);
+            }
+
+            // the road: edges first, then the surface on top (so the joins don't show)
+            disc(st.edge, ROUND.edge);
+            arms.forEach(a => arm(st.edge, a, st.outer));
+            disc(st.surface, ROUND.outer);
+            arms.forEach(a => arm(st.surface, a, st.inner));
+
+            // central island: kerb, lawn with flowers, and the Town Hall's square
+            disc(0xCFC5AF, ROUND.inner);
+            disc(0xA6D888, ROUND.island);
+            drawTownSquare(g, 0, 0);
+            const fl = [0xF28CA0, 0xFFE07A, 0xFFFFFF, 0xB99AE8];
+            for (let q = 0; q < 4; q++) {
+                for (let i = -2; i <= 2; i++) {
+                    const ang = q * Math.PI / 2 + i * 0.16, p = lp(Math.cos(ang) * 0.62, Math.sin(ang) * 0.62);
+                    g.fillStyle(fl[(q + i + 4) % 4], 1);
+                    g.fillCircle(p.x, p.y, 1.8);
                 }
             }
+
+            // zebra crossings where the avenues meet the plaza
+            for (const [u, v] of arms) zebra(g, lp, u, v, 1.32, 1.46);
         }
 
         // Which side of a building faces a street (or walkway)? Returns [da, db, reach] or null.
@@ -2003,16 +2184,49 @@
             // pedestal and top bowl
             box(g, 0, -2, 4, 14, 0xE9E4DA, 0xD8D2C6, 0xC4BDAF);
             box(g, 0, -16, 8, 3, 0x8FCFE6, 0xD8D2C6, 0xC4BDAF);
-            // water spray
-            g.fillStyle(0xD8F1FA, 1);
-            g.fillCircle(0, -24, 3);
-            g.fillCircle(-5, -21, 1.6); g.fillCircle(5, -21, 1.6);
-            g.fillCircle(-9, -5, 1.4); g.fillCircle(9, -5, 1.4); g.fillCircle(0, 0, 1.4);
+            // (the moving water is drawn on top every frame by drawFountainWater)
             // flower pots on the corners
             const fl = [0xF28CA0, 0xFFE07A, 0xB99AE8];
             for (const [x, y] of [[-27, 0], [27, 0]]) {
                 g.fillStyle(0xC98B5C, 1); g.fillRect(x - 3, y - 3, 6, 5);
                 g.fillStyle(fl[v % 3], 1); g.fillCircle(x, y - 5, 3);
+            }
+        }
+
+        // The moving water of a fountain, redrawn every frame on its own layer just above the
+        // fountain. t = time in ms. Water arcs from the top bowl into the basin, a jet bubbles
+        // up in the middle and ripples spread across the basin.
+        // (cx, cy) = the basin centre, s = size, so a bigger fountain can reuse it later.
+        const WATER = 0xD8F1FA, WATER_DARK = 0xB5E2F1;
+        function drawFountainWater(g, t, cx = 0, cy = 0, s = 1) {
+            g.clear();
+            // ripples: two rings growing outward and fading
+            for (let i = 0; i < 2; i++) {
+                const k = (t / 1600 + i / 2) % 1;
+                g.lineStyle(1, 0xFFFFFF, 0.55 * (1 - k));
+                g.strokeEllipse(cx, cy - 2 * s, (6 + 16 * k) * s, (3 + 8 * k) * s, 16);
+            }
+            // arcs from the bowl rim (only the front half: the back is hidden by the pedestal)
+            for (let a = 0; a < 5; a++) {
+                const ang = a / 4 * Math.PI, cs = Math.cos(ang), sn = Math.sin(ang);
+                const x0 = cx + 8 * cs * s, y0 = cy + (-16 + 4 * sn) * s;   // bowl rim
+                const x1 = cx + 13 * cs * s, y1 = cy + (-2 + 6 * sn) * s;   // lands in the basin
+                for (let d = 0; d < 3; d++) {
+                    const k = (t / 700 + d / 3 + a * 0.17) % 1;
+                    const x = x0 + (x1 - x0) * k, y = y0 + (y1 - y0) * k - 7 * s * k * (1 - k);
+                    g.fillStyle(d === 0 ? WATER : WATER_DARK, 0.9);
+                    g.fillCircle(x, y, 1.3 * s);
+                }
+            }
+            // central jet: a bobbing column with drops falling back into the bowl
+            const jet = 8 + Math.sin(t / 180) * 1.5;
+            g.fillStyle(WATER, 0.85);
+            g.fillRect(cx - 1 * s, cy - (19 + jet) * s, 2 * s, jet * s);
+            g.fillCircle(cx, cy - (19 + jet) * s, 2.2 * s);
+            for (let d = 0; d < 4; d++) {
+                const k = (t / 500 + d / 4) % 1, side = d % 2 ? 1 : -1;
+                g.fillStyle(WATER, 0.9 * (1 - k * 0.5));
+                g.fillCircle(cx + side * 5 * k * s, cy - (19 + jet - (jet + 1) * k * k) * s - 3 * s * k * (1 - k), 1.1 * s);
             }
         }
 
@@ -2401,6 +2615,7 @@
         const PED_SPEED = 0.4;     // tiles per second
         const CAR_SPEED = 1.1;
         const CAR_MAX_WAIT = 3;    // seconds a stuck car waits before it respawns somewhere else
+        const ROUND_MAX_CARS = 5;  // at most this many cars on the roundabout at once (it has 8 tiles)
         const SHIRTS = [0xE07A5F, 0x5B8DD6, 0x6FAF73, 0xC46BAE, 0xE0A24A, 0x3FA7B5, 0xF2C14E];
         const SKINS = [0xF1C7A5, 0xD9A27E, 0xA8714F, 0x7A4E34, 0xF6D8C0];
         const CAR_COLORS = [0xE07A5F, 0x5B8DD6, 0xF2C14E, 0x6FAF73, 0xFFFFFF, 0xC46BAE];
@@ -2415,6 +2630,7 @@
         // ways can pass). At junctions and dead ends (where cars cross or turn around)
         // the whole tile is reserved.
         function laneKey(dr, dc, da, db) {
+            if (isRound(dr, dc)) return keyOf(dr, dc) + "|round"; // the roundabout is one-way: one lane per tile
             const links = DIRS.filter(([a, b]) => drivable(dr + a, dc + b)).length;
             return links >= 3 || links <= 1 ? keyOf(dr, dc) : keyOf(dr, dc) + "|" + da + "," + db;
         }
@@ -2424,7 +2640,7 @@
             g.clear();
             g.fillStyle(0x1F3D26, 0.2); g.fillEllipse(0, 0, 6, 2.5);                     // shadow
             g.fillStyle(0x4A4F63, 1); g.fillRect(-1.6, -4, 1.3, 4); g.fillRect(0.3, -4, 1.3, 4); // legs
-            g.fillStyle(shirt, 1); g.fillRoundedRect(-2.2, -9, 4.4, 5.5, 1.5);             // body
+            g.fillStyle(shirt, 1); g.fillRect(-2.2, -8.5, 4.4, 4.5); g.fillRect(-1.7, -9, 3.4, 5.5); // body (rounded look, cheap)
             g.fillStyle(skin, 1); g.fillCircle(0, -10.8, 1.9);                              // head
         }
 
@@ -2531,9 +2747,7 @@
                     }
 
                     if (dr === 0 && dc === 0) {
-                        // town square
-                        poly(g, 0xE4DCCB, [N, E, S, W]);
-                        poly(g, 0xD9CFBB, [P(x, y - HH * 0.7), P(x + HW * 0.7, y), P(x, y + HH * 0.7), P(x - HW * 0.7, y)]);
+                        drawTownSquare(g, x, y);
                         continue;
                     }
 
@@ -2542,18 +2756,23 @@
                 }
 
                 // Second pass: roads and walkways go on top of all the grass, so a footpath
-                // can reach a little way into the next tile to meet the street
+                // can reach a little way into the next tile to meet the street.
+                // The roundabout (the 8 tiles around the Town Hall) is drawn as one piece first.
+                if (state.plaza && k >= 1) drawRoundabout(g);
                 for (const [dr, dc] of tiles) {
                     const kind = roadAt(state, dr, dc);
-                    if (kind) drawRoadTile(g, iso(dr, dc), dr, dc, kind);
+                    if (kind && !isRound(dr, dc)) drawRoadTile(g, iso(dr, dc), dr, dc, kind);
                 }
 
-                // pools of lamp light on the street at night
+                // pools of lamp light on the street at night (a little toward the middle of the road)
                 if (LIGHT.glow > 0) {
-                    for (const l of lampSpots(state)) {
-                        const c = iso(l.dr, l.dc), x = c.x + l.x * 0.6, y = c.y + l.y * 0.6;
-                        g.glowFill(LAMP_GLOW, 0.1 * LIGHT.glow); g.fillEllipse(x, y, 62, 31);
-                        g.glowFill(LAMP_GLOW, 0.12 * LIGHT.glow); g.fillEllipse(x, y, 34, 17);
+                    for (const grp of streetItems(state)) {
+                        for (const it of grp.items) {
+                            if (it.kind !== "lamp") continue;
+                            const c = iso(it.u + (Math.round(it.u) - it.u) * 0.4, it.v + (Math.round(it.v) - it.v) * 0.4);
+                            g.glowFill(LAMP_GLOW, 0.1 * LIGHT.glow); g.fillEllipse(c.x, c.y, 62, 31);
+                            g.glowFill(LAMP_GLOW, 0.12 * LIGHT.glow); g.fillEllipse(c.x, c.y, 34, 17);
+                        }
                     }
                 }
 
@@ -2578,6 +2797,7 @@
                 this.objs.forEach(o => o.destroy());
                 this.objs = [];
                 this.hits = [];
+                this.fountains = [];
                 if (this.siteG) { this.siteG.destroy(); this.siteG = null; }
 
                 // every tile a building covers points to that building (2x2 buildings cover 4)
@@ -2615,9 +2835,18 @@
                             this.place(g, c.dr, c.dc);
                             this.objs.push(g);
                             this.hits.push({ dr: c.dr, dc: c.dc, hw: b.size === 2 ? 80 : 34, h: TYPES[b.type].height, kind: "building", b });
+                            const layers = [g];
+                            if (b.type === "fountain") {
+                                // the moving water: its own layer, redrawn every frame in update()
+                                const w = this.add.graphics();
+                                w.setPosition(g.x, g.y).setDepth(g.depth + 0.5);
+                                this.objs.push(w);
+                                this.fountains.push(w);
+                                layers.push(w);
+                            }
                             if (b.id === animateId) {
-                                g.setAlpha(0).setScale(1, 0);
-                                this.tweens.add({ targets: g, alpha: 1, scaleY: 1, duration: 1200, ease: "Back.easeOut" });
+                                layers.forEach(o => o.setAlpha(0).setScale(1, 0));
+                                this.tweens.add({ targets: layers, alpha: 1, scaleY: 1, duration: 1200, ease: "Back.easeOut" });
                             }
                         } else if (!roadAt(state, dr, dc)) {
                             const g = this.add.graphics();
@@ -2631,14 +2860,15 @@
                     }
                 }
 
-                // street lamps (back-side lamps sit behind people on the street, front-side ones in front)
-                for (const l of lampSpots(state)) {
+                // street lamps, avenue trees and plaza furniture. Each is depth-sorted by where it
+                // stands, so a lamp on the far side of a street is behind the cars and people.
+                for (const grp of streetItems(state)) {
                     const g = this.add.graphics();
-                    g.paint = drawLamp;
+                    g.paint = gg => drawStreetGroup(gg, grp);
                     g.paint(g);
-                    const c = iso(l.dr, l.dc);
-                    g.setPosition(c.x + l.x, c.y + l.y);
-                    g.setDepth(this.depthFor(l.dr, l.dc) + (l.front ? 4 : 1));
+                    const c = iso(grp.u, grp.v);
+                    g.setPosition(c.x, c.y);
+                    g.setDepth(this.depthFor(grp.u, grp.v) + 2);
                     this.objs.push(g);
                 }
 
@@ -2770,6 +3000,7 @@
             // How far from the centre line m keeps on tile (r, c), in tiles
             sideOffset(m, r, c) {
                 if (m.isCar) return 0.12;
+                if (isRound(r, c)) return 0.4;  // people stroll across the plaza, away from the cars
                 return roadAt(state, r, c) === "road" ? 0.27 : 0.04; // pavement edge, or middle of a footpath
             }
 
@@ -2829,11 +3060,94 @@
             // Which way out of tile (r, c), having come in going din? Straight on is twice
             // as likely as turning; turning back only happens at a dead end.
             chooseExit(m, r, c, din) {
-                const ok = m.isCar ? drivable : walkable;
+                const ok = m.isCar ? (a, b) => drivable(r + a, c + b) && this.canEnter(r, c, a, b)
+                    : (a, b) => walkable(r + a, c + b);
                 const [ia, ib] = din;
-                const options = DIRS.filter(([a, b]) => ok(r + a, c + b) && !(a === -ia && b === -ib));
-                if (!options.length) return ok(r - ia, c - ib) ? [-ia, -ib] : null;
+                const options = DIRS.filter(([a, b]) => ok(a, b) && !(a === -ia && b === -ib));
+                if (!options.length) return ok(-ia, -ib) ? [-ia, -ib] : null;
                 return pick(options.flatMap(o => (o[0] === ia && o[1] === ib) ? [o, o] : [o]));
+            }
+
+            // Cars only drive onto the roundabout straight in along an avenue (not from the side)
+            canEnter(r, c, a, b) {
+                if (isRound(r, c) || !isRound(r + a, c + b)) return true;
+                return isRoundArm(r + a, c + b) && r === 2 * (r + a) && c === 2 * (c + b);
+            }
+
+            /* ----- the roundabout -----
+               Cars go round it one way (keeping the Town Hall on the same side as the middle
+               of the street they drive along), one car per tile. Each tile covers an arc of the
+               circle; a leg follows that arc, plus a short straight bit when coming in from or
+               going out to an avenue. ring1Tiles() lists the tiles in driving order. */
+            roundLeg(m, r, c, din, mode) {
+                const ang = Math.atan2(c, r);                   // where this tile sits around the circle
+                const half = isRoundArm(r, c) ? Math.PI / 6 : Math.PI / 12; // side tiles cover 60°, corners 30°
+                const lane = Math.asin(0.12 / ROUND.lane);      // where the in/out lanes meet the circle
+                const ring = ring1Tiles(), i = ring.findIndex(([a, b]) => a === r && b === c);
+                const [nr, nc] = ring[(i + 1) % 8];
+                const out = [Math.sign(r), Math.sign(c)];       // straight out along the avenue (side tiles only)
+
+                const pts = [];
+                const arc = (a0, a1) => {
+                    const n = Math.max(1, Math.ceil(Math.abs(a1 - a0) / 0.14));
+                    for (let k = 0; k <= n; k++) {
+                        const a = a0 + (a1 - a0) * k / n;
+                        pts.push([Math.cos(a) * ROUND.lane, Math.sin(a) * ROUND.lane]);
+                    }
+                };
+                let dout;
+                if (mode === "enter") {         // in from the avenue, then round to the next tile
+                    pts.push(this.edgePoint(m, r - din[0], c - din[1], din[0], din[1]).p);
+                    arc(ang - lane, ang - half);
+                    dout = [nr - r, nc - c];
+                } else if (mode === "exit") {   // from the previous tile, then out along the avenue
+                    arc(ang + half, ang + lane);
+                    pts.push(this.edgePoint(m, r, c, out[0], out[1]).p);
+                    dout = out;
+                } else {                        // just going round
+                    arc(ang + half, ang - half);
+                    dout = [nr - r, nc - c];
+                }
+                m.tile = [r, c];
+                m.din = din;
+                m.dout = dout;
+                m.pts = pts;
+                m.lens = [];
+                for (let k = 0; k < pts.length - 1; k++) m.lens.push(Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]));
+                m.len = m.lens.reduce((a, b) => a + b, 0) || 0.01;
+                m.dist = 0;
+            }
+
+            // Car m wants to drive onto roundabout tile (r, c). Returns false if it has to wait.
+            enterRound(m, r, c) {
+                const fromRing = isRound(m.tile[0], m.tile[1]);
+                if (!fromRing) {
+                    // Give way: cars already going round come first, and never let it fill up
+                    // completely (otherwise every car could end up waiting for the one in front)
+                    const ring = ring1Tiles(), i = ring.findIndex(([a, b]) => a === r && b === c);
+                    const [pr, pc] = ring[(i + 7) % 8];
+                    if (this.lanes.has(keyOf(pr, pc) + "|round")) return false;
+                    let onRing = 0;
+                    for (const key of this.lanes.keys()) if (key.endsWith("|round")) onRing++;
+                    if (onRing >= ROUND_MAX_CARS) return false;
+                }
+                if (!this.takeLane(m, laneKey(r, c))) return false;
+
+                let mode = "round";
+                if (!fromRing) {
+                    mode = "enter";
+                    m.roundFrom = keyOf(r, c);
+                    m.roundSteps = 0;
+                } else {
+                    m.roundSteps++;
+                    // leave at a side with an avenue: not straight back where we came in,
+                    // unless we've already gone all the way round
+                    const canLeave = isRoundArm(r, c) && drivable(r + Math.sign(r), c + Math.sign(c));
+                    const backHome = keyOf(r, c) === m.roundFrom;
+                    if (canLeave && (m.roundSteps >= 7 || (!backHome && Math.random() < 0.5))) mode = "exit";
+                }
+                this.roundLeg(m, r, c, m.dout, mode);
+                return true;
             }
 
             releaseLane(m) {
@@ -2855,7 +3169,8 @@
             spawn(m) {
                 this.releaseLane(m);
                 const ok = m.isCar ? drivable : walkable;
-                const tiles = Object.keys(state.roads).map(k => k.split(",").map(Number)).filter(([r, c]) => ok(r, c));
+                const tiles = Object.keys(state.roads).map(k => k.split(",").map(Number))
+                    .filter(([r, c]) => ok(r, c) && !(m.isCar && isRound(r, c)));   // cars never appear on the roundabout
                 for (let tries = 0; tries < 20 && tiles.length; tries++) {
                     const [r, c] = pick(tiles);
                     const nbrs = DIRS.filter(([a, b]) => ok(r + a, c + b));
@@ -2888,6 +3203,7 @@
                 const [oa, ob] = m.dout;
                 const nr = m.tile[0] + oa, nc = m.tile[1] + ob;
                 const ok = m.isCar ? drivable : walkable;
+                if (m.isCar && isRound(nr, nc)) return this.enterRound(m, nr, nc);
                 const dout = ok(nr, nc) ? this.chooseExit(m, nr, nc, m.dout) : null;
                 if (!dout) { this.spawn(m); return true; }  // shouldn't happen, but never get stuck
                 if (m.isCar && !this.takeLane(m, laneKey(nr, nc, oa, ob))) return false;
@@ -2980,6 +3296,13 @@
 
                 const site = currentSite();
                 if (this.siteG && site) drawSite(this.siteG, site.type, state.active ? this.siteP : 1, time);
+
+                // fountain water (only the fountains on screen, to save work on phones)
+                const view = this.cam.worldView;
+                for (const w of this.fountains) {
+                    const onScreen = w.x > view.x - 40 && w.x < view.right + 40 && w.y > view.y - 20 && w.y < view.bottom + 60;
+                    if (onScreen) drawFountainWater(w, time + w.x * 7);   // offset so fountains aren't in sync
+                }
                 this.updateTraffic(time, delta);
             }
         }
@@ -3581,6 +3904,9 @@
         renderAll();
         if (state.active && !checkAway()) startTicking();
         if (!state.onboarded) startOnboarding();
+        if (plazaMoved) {
+            setTimeout(() => toast(`🏛️ Downtown got a roundabout! ${plazaMoved} building${plazaMoved === 1 ? "" : "s"} moved to make room.`), 900);
+        }
     </script>
 </body>
 
