@@ -274,7 +274,7 @@
 
         .tiers {
             display: grid;
-            grid-template-columns: repeat(7, 1fr);
+            grid-template-columns: repeat(6, 1fr);
             gap: 5px;
             margin: 8px 0 12px;
         }
@@ -1056,6 +1056,9 @@
             fountain: { name: "Fountain", icon: "⛲", min: 15, height: 40, pop: 0, unlock: { hours: 5 } },
             house: { name: "Cottage", icon: "🏠", min: 20, height: 62, pop: 4 },
             basketball: { name: "Basketball court", icon: "🏀", min: 20, height: 34, pop: 0, unlock: { hours: 3 } },
+            florist: { name: "Flower shop", icon: "💐", min: 25, height: 52, pop: 2, unlock: { hours: 4 } },
+            bakery: { name: "Bakery", icon: "🥐", min: 40, height: 66, pop: 2, unlock: { hours: 12 } },
+            bookstore: { name: "Bookstore", icon: "📚", min: 55, height: 72, pop: 2, unlock: { hours: 25 } },
             tennis: { name: "Tennis court", icon: "🎾", min: 25, height: 30, pop: 0, unlock: { hours: 6 } },
             market: { name: "Market", icon: "🧺", min: 30, height: 44, pop: 2, unlock: { hours: 8 } },
             shop: { name: "Café", icon: "☕", min: 35, height: 56, pop: 2 },
@@ -1068,7 +1071,11 @@
             ruin: { name: "Ruins", icon: "🪨", min: 0, height: 24, pop: 0 }
         };
         // Every buildable type, from cheapest to most expensive
-        const BUILD_ORDER = ["grove", "park", "fountain", "house", "basketball", "tennis", "market", "shop",
+        // (Equal prices: the later one is what the timer suggests, so the flower shop sits before tennis.)
+        const BUILD_ORDER = ["grove", "park", "fountain", "house", "basketball", "florist", "tennis", "market", "shop",
+            "bakery", "school", "apartment", "bookstore", "library", "hospital", "tower", "stadium"];
+        // The buildings that existed before the game started announcing new ones (see announceNewTypes)
+        const ORIGINAL_TYPES = ["grove", "park", "fountain", "house", "basketball", "tennis", "market", "shop",
             "school", "apartment", "library", "hospital", "tower", "stadium"];
 
         // Soft Tildown-style pastel palette
@@ -1104,7 +1111,8 @@
                 roadSeed: newSeed(),  // drives all the randomness in the road layout
                 roads: {},            // { "dr,dc": "road" | "path" }
                 roadRadius: 0,        // roads have been generated out to this ring
-                plaza: 0              // 1 = the ring around the Town Hall is a roundabout (set when ring 1 is made)
+                plaza: 0,             // 1 = the ring around the Town Hall is a roundabout (set when ring 1 is made)
+                knownTypes: null      // building types the player has been told about (null = the original 14)
             };
         }
 
@@ -1793,6 +1801,10 @@
         const SEASON = { name: "summer", map: null };
         const WEATHER = { kind: "rain", amount: 0, drawn: 0 };   // amount: 0 = dry, 1 = full shower
         const WET_CHANCE = { winter: 0.35, spring: 0.22, summer: 0.12, fall: 0.25 };
+        // Bad weather: from this much rain or snow, umbrellas go up, outdoor games stop and birds
+        // shelter, all at the same moment. Uses WEATHER.drawn (what the city was last painted for).
+        const BAD_WEATHER = 0.2;
+        function badWeather() { return WEATHER.drawn >= BAD_WEATHER; }
 
         // Is the user south of the equator? Known southern time zones, or summer time in January.
         function southernHemisphere() {
@@ -2052,6 +2064,132 @@
             g.fillStyle(0x8A5A44, 1); g.fillRect(-38, 6, 1.5, 9);
             poly(g, accent, [P(-37, -2), P(-46, 4), P(-28, 4)]);
             g.fillStyle(0xFFFFFF, 1); g.fillEllipse(-37, 15, 10, 4);
+        }
+
+        // A striped awning on the front-left wall of a box with half-width hw:
+        // n stripes starting at fraction t0 along the wall, hanging from height z
+        function awning(g, hw, t0, n, z, a, b) {
+            for (let i = 0; i < n; i++) {
+                const t = t0 + i * 0.15, w = 0.15 * hw;
+                const x0 = -hw + t * hw, y0 = t * hw / 2 - z;
+                poly(g, i % 2 ? b : a, [P(x0, y0), P(x0 + w, y0 + w / 2), P(x0 + w - 5, y0 + w / 2 + 7), P(x0 - 5, y0 + 7)]);
+            }
+        }
+
+        /* ----- shops ----- */
+        const BAKERY_WALLS = [0xF6E3C6, 0xF3D9D2, 0xFBE8B8, 0xE5E0F3, 0xDDEBD8];
+        const BAKERY_TRIM = [0xB5674F, 0xC46BAE, 0x8A5A44, 0x5B8DD6, 0xE0A24A];
+
+        function drawBakery(g, v = 0) {
+            const walls = BAKERY_WALLS[v % 5], trim = BAKERY_TRIM[v % 5], hw = 27, h = 32;
+            groundShadow(g, 30);
+            box(g, 0, 0, hw, h, shade(walls, 0.95), walls, shade(walls, 0.84));
+
+            // display window full of bread, and the door
+            faceL(g, 0, 0, hw, 0.08, 4, 14, 12, WIN);
+            for (let i = 0; i < 3; i++) {
+                const t = 0.12 + i * 0.14, x = -hw + t * hw + 2.5, y = t * hw / 2 - 6;
+                g.fillStyle(0xD9A05B, 1); g.fillEllipse(x, y, 5.5, 2.8);                       // loaf
+                g.fillStyle(0xF0C987, 1); g.fillRect(x - 1.5, y - 1, 1, 1); g.fillRect(x + 0.5, y - 0.5, 1, 1);
+            }
+            faceL(g, 0, 0, hw, 0.68, 0, 7, 14, DOOR);
+            awning(g, hw, 0.04, 4, 19, trim, 0xFFFFFF);
+
+            // the baker's flat upstairs, and the shop sign with a croissant on it
+            faceR(g, 0, 0, hw, 0.2, 18, 6, 8, WIN_R);
+            faceR(g, 0, 0, hw, 0.62, 18, 6, 8, WIN_R);
+            faceR(g, 0, 0, hw, 0.18, 4, 16, 8, trim);
+            const sx = 0.45 * hw, sy = hw / 2 - 0.45 * hw / 2 - 8;
+            g.fillStyle(0xF2C14E, 1); g.fillEllipse(sx, sy, 6, 3);
+            g.fillRect(sx - 4, sy - 0.5, 1.5, 2); g.fillRect(sx + 2.5, sy - 0.5, 1.5, 2);
+
+            // chimney (the oven smoke comes out of it) and the roof
+            box(g, -12, -h + 2, 3.5, 22, 0xB5674F, 0xC9775D, 0xA45C46);
+            pyramid(g, 0, -h, 30, 16, trim, shade(trim, 0.76));
+
+            // a crate of loaves out front
+            box(g, -36, 12, 5, 4, 0xC9A27A, 0xB98D63, 0xA27A53);
+            g.fillStyle(0xD9A05B, 1); g.fillEllipse(-37, 6.5, 4, 2); g.fillEllipse(-34.5, 7.5, 4, 2);
+        }
+
+        // Smoke from the bakery's ovens: puffs rising from the chimney and fading
+        function drawChimneySmoke(g, t, seed) {
+            g.clear();
+            for (let i = 0; i < 4; i++) {
+                const k = (t / 2600 + i / 4 + seed * 0.13) % 1;
+                g.fillStyle(0xFFFFFF, 0.55 * (1 - k));
+                g.fillCircle(-12 + Math.sin(k * 5 + i) * 2 + k * 6, -55 - k * 22, 2 + k * 3.5);
+            }
+        }
+
+        const BOOK_FRONTS = [0x3F6E8C, 0x2F7D6B, 0x8C4A5A, 0x5B4A8C, 0x34394A];
+        const SPINES = [0xE07A5F, 0x5B8DD6, 0xF2C14E, 0x6FAF73, 0xC46BAE, 0xFFFFFF, 0x3FA7B5];
+
+        function drawBookstore(g, v = 0) {
+            const walls = APT_WALLS[v % 5], front = BOOK_FRONTS[v % 5], hw = 26, h = 46;
+            groundShadow(g, 30);
+            box(g, 0, 0, hw, h, shade(walls, 0.95), walls, shade(walls, 0.84));
+
+            // painted shopfront with a window full of books
+            faceL(g, 0, 0, hw, 0, 0, hw, 20, front);
+            faceL(g, 0, 0, hw, 0.08, 3, 13, 12, WIN);
+            for (let row = 0; row < 2; row++) {
+                for (let k = 0; k < 6; k++) {
+                    faceL(g, 0, 0, hw, 0.1 + k * 0.075, 4 + row * 6, 1.6, 4.5 - (k + row) % 2, SPINES[(k * 3 + row + v) % SPINES.length]);
+                }
+            }
+            faceL(g, 0, 0, hw, 0.66, 0, 7, 14, DOOR);
+            faceL(g, 0, 0, hw, 0.06, 16, 22, 3, 0xF4EBDD);   // name board
+
+            // upstairs windows, flat roof
+            for (const t of [0.15, 0.6]) faceL(g, 0, 0, hw, t, 27, 6, 9, WIN);
+            for (const t of [0.15, 0.6]) { faceR(g, 0, 0, hw, t, 8, 6, 9, WIN_R); faceR(g, 0, 0, hw, t, 27, 6, 9, WIN_R); }
+            poly(g, shade(walls, 0.8), [P(0, -h - 10), P(20, -h), P(0, -h + 10), P(-20, -h)]);
+
+            // a cart of books out front
+            box(g, -36, 12, 6, 5, 0x8A5A44, 0x9B6B47, 0x7A4E34);
+            for (let k = 0; k < 4; k++) {
+                g.fillStyle(SPINES[(k + v) % SPINES.length], 1);
+                g.fillRect(-40 + k * 2.2, 3 - (k % 2), 1.8, 4);
+            }
+        }
+
+        const FLORIST_WALLS = [0xF3D9D2, 0xE5E0F3, 0xDDEBD8, 0xFBE8B8, 0xF6E7CB];
+        // flower colours that aren't the garden ones, so the shop's flowers stay colourful in winter
+        const BLOOMS = [0xF07FA0, 0xFFD56B, 0xB48BE6, 0xFF9F80, 0xFFFFFF];
+
+        function drawFlorist(g, v = 0) {
+            const walls = FLORIST_WALLS[v % 5], green = 0x6FAF73, hw = 26, h = 26;
+            groundShadow(g, 30);
+            box(g, 0, 0, hw, h, shade(walls, 0.95), walls, shade(walls, 0.84));
+
+            // big window with flowers inside, door and sign on the side
+            faceL(g, 0, 0, hw, 0.06, 3, 16, 13, WIN);
+            for (let k = 0; k < 5; k++) {
+                const t = 0.1 + k * 0.11, x = -hw + t * hw + 1.5, y = t * hw / 2 - 5;
+                g.fillStyle(BLOOMS[(k + v) % 5], 1); g.fillCircle(x, y, 1.6);
+            }
+            faceR(g, 0, 0, hw, 0.4, 0, 7, 14, DOOR);
+            faceR(g, 0, 0, hw, 0.12, 17, 18, 5, green);
+            awning(g, hw, 0.04, 4, 18, green, 0xFFFFFF);
+            pyramid(g, 0, -h, 29, 12, green, shade(green, 0.76));
+
+            // hanging planter beside the door
+            const px = 0.85 * hw, py = hw / 2 - 0.85 * hw / 2 - 14;
+            g.lineStyle(0.8, 0x6B7280, 1); g.lineBetween(px, py - 4, px, py);
+            g.fillStyle(0xC98B5C, 1); g.fillRect(px - 2, py, 4, 2.5);
+            for (let j = 0; j < 3; j++) { g.fillStyle(BLOOMS[(j + v + 1) % 5], 1); g.fillCircle(px - 1.5 + j * 1.5, py - 0.5, 1.2); }
+
+            // buckets of flowers along the front
+            for (let k = 0; k < 4; k++) {
+                const t = 0.1 + k * 0.22, x = -hw + t * hw - 5, y = t * hw / 2 + 8;
+                g.fillStyle(0x4E8F5A, 1); g.fillRect(x - 2, y - 3, 4, 3);       // bucket
+                g.fillStyle(0x5FA35A, 1); g.fillRect(x - 0.5, y - 6, 1, 3);     // stems
+                for (let j = 0; j < 3; j++) {
+                    g.fillStyle(BLOOMS[(k + j + v) % 5], 1);
+                    g.fillCircle(x - 1.5 + j * 1.5, y - 6.5 - (j % 2), 1.4);
+                }
+            }
         }
 
         function drawApartment(g, v = 0) {
@@ -2643,6 +2781,9 @@
                 case "basketball": return drawBasketball(g, b.variant);
                 case "tennis": return drawTennis(g, b.variant);
                 case "hospital": return drawHospital(g, b.variant);
+                case "florist": return drawFlorist(g, b.variant);
+                case "bakery": return drawBakery(g, b.variant);
+                case "bookstore": return drawBookstore(g, b.variant);
             }
         }
 
@@ -2664,7 +2805,7 @@
             const maxH = {
                 house: 46, shop: 32, apartment: 104, tower: 160,
                 fountain: 20, market: 26, school: 52, library: 58, stadium: 40,
-                basketball: 12, tennis: 12, hospital: 60
+                basketball: 12, tennis: 12, hospital: 60, florist: 30, bakery: 40, bookstore: 50
             }[type] || 40;
             const ch = Math.max(3, maxH * p);
             box(g, 0, 0, 26, ch, 0xEDE8DE, 0xDAD3C6, 0xC0B8AA);
@@ -2775,7 +2916,7 @@
             g.fillStyle(0x4A4F63, 1); g.fillRect(-1.6, -4, 1.3, 4); g.fillRect(0.3, -4, 1.3, 4); // legs
             g.fillStyle(shirt, 1); g.fillRect(-2.2, -8.5, 4.4, 4.5); g.fillRect(-1.7, -9, 3.4, 5.5); // body (rounded look, cheap)
             g.fillStyle(skin, 1); g.fillCircle(0, -10.8, 1.9);                              // head
-            if (WEATHER.kind === "rain" && WEATHER.drawn >= 0.3) {                          // umbrella in the rain
+            if (WEATHER.kind === "rain" && badWeather()) {                                 // umbrella in the rain
                 g.lineStyle(0.8, 0x4A4F63, 1); g.lineBetween(1.5, -7, 1.5, -14);
                 const col = UMBRELLAS[shirt % UMBRELLAS.length], pts = [];
                 for (let i = 0; i <= 8; i++) { const a = Math.PI + i / 8 * Math.PI; pts.push(P(1.5 + Math.cos(a) * 6, -14 + Math.sin(a) * 3.5)); }
@@ -3151,6 +3292,7 @@
                             const seed = b.id % 997;
                             const anim = {
                                 fountain: { draw: (w, t) => drawFountainWater(w, t + seed * 911) },
+                                bakery: { draw: (w, t) => drawChimneySmoke(w, t, seed), hours: [6, 20] },
                                 basketball: { draw: (w, t) => drawBasketballPlay(w, t, seed), hours: [7, 22], outdoor: true },
                                 tennis: { draw: (w, t) => drawTennisPlay(w, t, seed), hours: [7, 22], outdoor: true },
                                 school: { draw: (w, t) => drawSchoolKids(w, t, seed), hours: [7, 19], outdoor: true },
@@ -3344,7 +3486,7 @@
                     }));
                 }
                 g.clear();
-                if (LIGHT.glow > 0.5 || WEATHER.amount > 0.2) return;   // birds shelter at night and in bad weather
+                if (LIGHT.glow > 0.5 || badWeather()) return;        // birds shelter at night and in bad weather
                 g.lineStyle(1.7, 0x4A4F63, 0.85);
                 for (const f of this.flocks) {
                     f.x += f.dir * f.sp * delta / 1000;
@@ -3782,7 +3924,7 @@
                     const w = a.g, m = a.margin || 45;
                     if (w.x < view.x - m || w.x > view.right + m || w.y < view.y - m / 2 || w.y > view.bottom + m * 1.5) continue;
                     // outdoor games stop while it rains or snows hard
-                    const busy = (!a.hours || (hour >= a.hours[0] && hour < a.hours[1])) && !(a.outdoor && WEATHER.amount > 0.4);
+                    const busy = (!a.hours || (hour >= a.hours[0] && hour < a.hours[1])) && !(a.outdoor && badWeather());
                     if (busy) { a.draw(w, time); a.empty = false; }
                     else if (!a.empty) { w.clear(); a.empty = true; }
                 }
@@ -4391,13 +4533,26 @@
         /* =========================================================
            BOOT
            ========================================================= */
+        // Buildings added in an update are announced once to players who already have a city
+        function announceNewTypes() {
+            const known = Array.isArray(state.knownTypes) ? state.knownTypes : ORIGINAL_TYPES;
+            const fresh = BUILD_ORDER.filter(k => !known.includes(k));
+            state.knownTypes = [...BUILD_ORDER];
+            const hasCity = state.onboarded && (state.buildings.length || state.sessions.length);
+            return hasCity ? fresh : [];
+        }
+
         ensureGrid(state);
+        const freshTypes = announceNewTypes();
         save();
         renderAll();
         if (state.active && !checkAway()) startTicking();
         if (!state.onboarded) startOnboarding();
         if (plazaMoved) {
             setTimeout(() => toast(`🏛️ Downtown got a roundabout! ${plazaMoved} building${plazaMoved === 1 ? "" : "s"} moved to make room.`), 900);
+        }
+        if (freshTypes.length) {
+            setTimeout(() => toast(`✨ New in town: ${freshTypes.map(k => TYPES[k].icon + " " + TYPES[k].name).join(", ")}!`), plazaMoved ? 5600 : 1200);
         }
     </script>
 </body>
