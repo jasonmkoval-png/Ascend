@@ -624,6 +624,148 @@
             margin-top: 8px;
         }
 
+        /* ---------- Landmarks ---------- */
+        .lm-sub {
+            margin: -4px 0 10px;
+            color: var(--muted);
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        .landmarks {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .lm {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 10px;
+            border-radius: 14px;
+            background: #fff;
+            border: 2px solid var(--line);
+        }
+
+        .lm .e {
+            font-size: 24px;
+            width: 32px;
+            text-align: center;
+            flex: none;
+        }
+
+        .lm.locked .e {
+            filter: grayscale(1);
+            opacity: .45;
+        }
+
+        .lm .info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .lm b {
+            display: block;
+            font-size: 14px;
+        }
+
+        .lm small {
+            color: var(--muted);
+            font-weight: 700;
+            font-size: 12px;
+        }
+
+        .lm.placed small {
+            color: var(--green-d);
+        }
+
+        .lm .mini {
+            height: 6px;
+            background: #EEE7DA;
+            border-radius: 99px;
+            overflow: hidden;
+            margin-top: 4px;
+        }
+
+        .lm .mini i {
+            display: block;
+            height: 100%;
+            background: var(--amber);
+            border-radius: 99px;
+        }
+
+        .lm.ready {
+            border-color: var(--amber);
+            background: #FFF8E6;
+        }
+
+        .lm .btn {
+            width: auto;
+            margin: 0;
+            padding: 8px 14px;
+            font-size: 14px;
+            flex: none;
+        }
+
+        .lm-card {
+            width: min(420px, 100%);
+            text-align: center;
+        }
+
+        .lm-art {
+            font-size: 68px;
+            line-height: 1.1;
+            animation: lmPop .6s cubic-bezier(.2, 1.6, .4, 1);
+        }
+
+        @keyframes lmPop {
+            from { transform: scale(.2) rotate(-20deg); opacity: 0; }
+            to { transform: scale(1) rotate(0); opacity: 1; }
+        }
+
+        .lm-kicker {
+            color: #C9971C;
+            font-weight: 900;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: .06em;
+            margin: 6px 0 2px;
+        }
+
+        .place-bar {
+            position: absolute;
+            left: 50%;
+            bottom: 18px;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(52, 57, 74, .9);
+            color: #fff;
+            padding: 8px 8px 8px 16px;
+            border-radius: 999px;
+            font-weight: 800;
+            font-size: 14px;
+            max-width: calc(100% - 24px);
+            z-index: 5;
+        }
+
+        .place-bar button {
+            border: 0;
+            border-radius: 999px;
+            padding: 8px 14px;
+            font: inherit;
+            font-weight: 900;
+            background: #fff;
+            color: var(--ink);
+            cursor: pointer;
+            flex: none;
+        }
+
         .btn.ghost {
             background: #F4EFE4;
             color: var(--ink);
@@ -887,6 +1029,10 @@
             </div>
 
             <div id="focusBanner" class="focus-banner hidden"></div>
+            <div id="placeBar" class="place-bar hidden">
+                <span id="placeText"></span>
+                <button id="placeCancel">Cancel</button>
+            </div>
             <div id="tooltip" class="tooltip hidden"></div>
         </main>
 
@@ -949,6 +1095,12 @@
             </section>
 
             <section class="card">
+                <h3>Landmarks</h3>
+                <p class="lm-sub">One-of-a-kind monuments for your lifetime focus hours.</p>
+                <ul class="landmarks" id="landmarks"></ul>
+            </section>
+
+            <section class="card">
                 <div class="goal-row">
                     <span>Weekly goal</span>
                     <span><input type="number" id="goal" min="1" max="168" value="10"> hrs</span>
@@ -989,6 +1141,20 @@
             <div class="choices" id="choices"></div>
             <div class="chooser-foot">
                 <button class="btn ghost" id="btnDone">Done</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- A landmark was unlocked: celebrate, then place it now or later -->
+    <div class="modal hidden" id="lmModal" role="dialog" aria-modal="true" aria-labelledby="lmTitle">
+        <div class="modal-card lm-card">
+            <div class="lm-art" id="lmArt">🎓</div>
+            <div class="lm-kicker" id="lmKicker"></div>
+            <h2 id="lmTitle"></h2>
+            <p id="lmText"></p>
+            <div class="ob-row">
+                <button class="btn ghost" id="lmLater">Later</button>
+                <button class="btn primary" id="lmPlace">Place it</button>
             </div>
         </div>
     </div>
@@ -1067,13 +1233,27 @@
             library: { name: "Library", icon: "📚", min: 60, height: 80, pop: 0, unlock: { hall: 3 } },
             hospital: { name: "Hospital", icon: "🏥", min: 70, height: 96, pop: 0, unlock: { hall: 3 } },
             tower: { name: "Tower", icon: "🏙️", min: 75, height: 195, pop: 60 },
-            stadium: { name: "Stadium", icon: "🏟️", min: 90, height: 70, pop: 0, unlock: { hall: 4 }, size: 2 },
+            // The stadium is now a landmark (see LANDMARKS). min/unlock are kept only so a session
+            // that was already started for a stadium before the update can still finish as one.
+            stadium: { name: "Stadium", icon: "🏟️", min: 90, height: 70, pop: 0, unlock: { hall: 4 }, size: 2, landmark: 50,
+                blurb: "Your town's very own stadium, with a cheering crowd and floodlit night matches." },
+            // Landmarks: one of each, free, unlocked by lifetime focus hours (landmark: hours)
+            scholar: { name: "Scholar Statue", icon: "🎓", min: 0, height: 62, pop: 0, landmark: 10,
+                blurb: "A bronze student lost in a good book. Your first 10 hours of focus!" },
+            owl: { name: "Owl of Wisdom", icon: "🦉", min: 0, height: 82, pop: 0, landmark: 25,
+                blurb: "A marble owl keeps watch over your town. Its golden eyes glow at night." },
+            graduate: { name: "Golden Graduate", icon: "🏆", min: 0, height: 96, pop: 0, landmark: 100,
+                blurb: "A gleaming golden graduate raising a diploma high. 100 hours of focus!" },
+            monument: { name: "Monument of Focus", icon: "🔥", min: 0, height: 122, pop: 0, landmark: 250,
+                blurb: "A towering obelisk crowned by an eternal flame. 250 hours. Legendary." },
             ruin: { name: "Ruins", icon: "🪨", min: 0, height: 24, pop: 0 }
         };
         // Every buildable type, from cheapest to most expensive
         // (Equal prices: the later one is what the timer suggests, so the flower shop sits before tennis.)
         const BUILD_ORDER = ["grove", "park", "fountain", "house", "basketball", "florist", "tennis", "market", "shop",
-            "bakery", "school", "apartment", "bookstore", "library", "hospital", "tower", "stadium"];
+            "bakery", "school", "apartment", "bookstore", "library", "hospital", "tower"];
+        // One-of-a-kind landmarks, in the order you unlock them
+        const LANDMARKS = ["scholar", "owl", "stadium", "graduate", "monument"];
         // The buildings that existed before the game started announcing new ones (see announceNewTypes)
         const ORIGINAL_TYPES = ["grove", "park", "fountain", "house", "basketball", "tennis", "market", "shop",
             "school", "apartment", "library", "hospital", "tower", "stadium"];
@@ -1112,7 +1292,8 @@
                 roads: {},            // { "dr,dc": "road" | "path" }
                 roadRadius: 0,        // roads have been generated out to this ring
                 plaza: 0,             // 1 = the ring around the Town Hall is a roundabout (set when ring 1 is made)
-                knownTypes: null      // building types the player has been told about (null = the original 14)
+                knownTypes: null,     // building types the player has been told about (null = the original 14)
+                landmarksSeen: null   // landmarks whose unlock has been celebrated (null = none yet)
             };
         }
 
@@ -1126,6 +1307,7 @@
                     if (key === "ascend.v2") migrateFromV2(s);  // v2 -> v3
                     if (key !== STORE_KEY) migrateToV4(s);      // v3 -> v4
                     plazaMoved = migrateToPlaza(s);             // adds the downtown roundabout
+                    if (s.pick && !BUILD_ORDER.includes(s.pick)) s.pick = null; // e.g. a picked stadium (now a landmark)
                     return s;
                 } catch (e) { /* try the next one */ }
             }
@@ -2192,6 +2374,128 @@
             }
         }
 
+        /* ----- landmarks ----- */
+        // Every landmark stands on paving with a gold border, so it reads as special
+        function landmarkBase(g) {
+            poly(g, 0xD9C27A, [P(0, -17), P(34, 0), P(0, 17), P(-34, 0)]);
+            poly(g, 0xF1ECE2, [P(0, -14.5), P(29, 0), P(0, 14.5), P(-29, 0)]);
+        }
+
+        // 10h: a bronze student in a graduation cap, reading, on a stone plinth between two hedges
+        function drawScholar(g) {
+            landmarkBase(g);
+            for (const [x, y] of [[-21, 1], [21, 1]]) {
+                g.fillStyle(0x5FA35A, 1); g.fillEllipse(x, y - 3, 11, 7);
+                g.fillStyle(0xF28CA0, 1); g.fillCircle(x - 2, y - 5, 1.3);
+                g.fillStyle(0xFFE07A, 1); g.fillCircle(x + 2.5, y - 4, 1.3);
+            }
+            groundShadow(g, 14, 0.12);
+            box(g, 0, 4, 12, 4, 0xE4DCCB, 0xD3C9B4, 0xC2B79F);                  // step
+            box(g, 0, 0, 9, 16, 0xEDE6D8, 0xDDD4C3, 0xC9BFAC);                  // plinth
+            faceL(g, 0, 0, 9, 0.2, 5, 5, 4, 0xB08D57);                          // plaque
+            const B = 0xB8864B, Bd = shade(B, 0.8), top = -16;
+            g.fillStyle(Bd, 1); g.fillRect(-3, top - 9, 2.5, 9); g.fillRect(0.5, top - 9, 2.5, 9);   // legs
+            poly(g, B, [P(-5, top - 8), P(5, top - 8), P(4, top - 21), P(-4, top - 21)]);         // gown
+            poly(g, Bd, [P(0, top - 8), P(5, top - 8), P(4, top - 21), P(0, top - 21)]);
+            poly(g, 0xD9B46A, [P(-5, top - 17), P(0, top - 15), P(5, top - 17), P(5, top - 14), P(0, top - 12), P(-5, top - 14)]); // open book
+            g.lineStyle(0.8, Bd, 1); g.lineBetween(0, top - 15, 0, top - 12);
+            g.fillStyle(B, 1); g.fillCircle(0, top - 24.5, 3.5);                                   // head
+            poly(g, 0x6E5230, [P(-5.5, top - 28), P(0, top - 30.5), P(5.5, top - 28), P(0, top - 25.5)]); // cap
+            g.lineStyle(0.8, 0xD9B46A, 1); g.lineBetween(4, top - 28.5, 4.5, top - 24);            // tassel
+        }
+
+        // 25h: a marble owl on a column. Its eyes use WIN_LIT, so they glow at night.
+        function drawOwl(g) {
+            landmarkBase(g);
+            groundShadow(g, 16, 0.12);
+            box(g, 0, 4, 14, 4, 0xE4DCCB, 0xD3C9B4, 0xC2B79F);
+            box(g, 0, 0, 8, 26, 0xF2EEE6, 0xE4DED2, 0xCFC8BA);                  // column
+            for (const t of [0.25, 0.6]) { faceL(g, 0, 0, 8, t, 1, 1, 24, 0xF2EEE6); faceR(g, 0, 0, 8, t, 1, 1, 24, 0xDCD6CA); }
+            box(g, 0, -26, 11, 3, 0xF4F0E8, 0xE4DED2, 0xCFC8BA);                // capital
+            const M = 0xE9E4DA;
+            g.fillStyle(0xD6CFC2, 1); g.fillEllipse(-6, -40, 7, 16); g.fillEllipse(6, -40, 7, 16);   // wings
+            g.fillStyle(M, 1); g.fillEllipse(0, -41, 15, 22);                    // body
+            g.fillStyle(0xF6F3EC, 1); g.fillEllipse(0, -38.5, 9, 13);           // chest
+            poly(g, M, [P(-6.5, -55), P(-7.5, -63), P(-2.5, -57)]);              // ear tufts
+            poly(g, M, [P(6.5, -55), P(7.5, -63), P(2.5, -57)]);
+            g.fillStyle(M, 1); g.fillCircle(0, -54, 7.5);                        // head
+            g.fillStyle(0xFFFFFF, 1); g.fillCircle(-3, -54.5, 2.8); g.fillCircle(3, -54.5, 2.8);
+            g.fillStyle(WIN_LIT, 1); g.fillCircle(-3, -54.5, 1.6); g.fillCircle(3, -54.5, 1.6);     // golden eyes
+            poly(g, 0xE0A24A, [P(-1.3, -52), P(1.3, -52), P(0, -49.5)]);                            // beak
+            g.fillStyle(0xC9A24A, 1); g.fillRect(-4, -31, 2.5, 1.5); g.fillRect(1.5, -31, 2.5, 1.5); // feet
+        }
+
+        // 100h: a golden graduate raising a diploma, on a stepped marble pedestal with two lamps
+        function drawGraduate(g) {
+            landmarkBase(g);
+            drawLamp(g, -25, 3);
+            groundShadow(g, 20, 0.12);
+            box(g, 0, 5, 20, 4, 0xE4DCCB, 0xD3C9B4, 0xC2B79F);
+            box(g, 0, 1, 15, 6, 0xEDE6D8, 0xDDD4C3, 0xC9BFAC);
+            box(g, 0, -5, 10, 18, 0xF2EEE6, 0xE4DED2, 0xCFC8BA);
+            faceL(g, 0, -5, 10, 0, 14, 10, 2, 0xD4AF37); faceR(g, 0, -5, 10, 0, 14, 10, 2, 0xB8962E); // gold band
+            const G = 0xE8B83F, Gd = shade(G, 0.8), top = -23;
+            poly(g, G, [P(-6, top), P(6, top), P(4.5, top - 20), P(-4.5, top - 20)]);              // gown
+            poly(g, Gd, [P(0, top), P(6, top), P(4.5, top - 20), P(0, top - 20)]);
+            g.lineStyle(3, G, 1); g.lineBetween(3.5, top - 17, 8.5, top - 32);                      // raised arm
+            g.lineStyle(2.6, Gd, 1); g.lineBetween(-3.5, top - 17, -6, top - 8);                    // other arm
+            g.fillStyle(0xFFFFFF, 1); g.fillRect(7, top - 39, 3.5, 7);                              // diploma
+            g.fillStyle(0xD9623F, 1); g.fillRect(7, top - 36, 3.5, 1.2);                            // ribbon
+            g.fillStyle(G, 1); g.fillCircle(0, top - 23.5, 4);                                      // head
+            poly(g, Gd, [P(-6, top - 27), P(0, top - 30), P(6, top - 27), P(0, top - 24.5)]);      // cap
+            g.lineStyle(0.8, 0xFFF3C4, 1); g.lineBetween(5, top - 27.5, 5.5, top - 22);
+            drawLamp(g, 25, 3);
+        }
+
+        // Twinkles around the golden graduate (animated layer)
+        function drawSparkles(g, t, seed) {
+            g.clear();
+            for (let i = 0; i < 4; i++) {
+                const k = (t / 1300 + i / 4 + seed * 0.1) % 1, a = Math.sin(k * Math.PI);
+                const x = Math.sin(i * 2.3 + seed) * 12, y = -50 + Math.cos(i * 1.7) * 14, r = 1 + a * 3;
+                g.lineStyle(1, 0xFFF6CF, a);
+                g.lineBetween(x - r, y, x + r, y); g.lineBetween(x, y - r, x, y + r);
+            }
+        }
+
+        // 250h: a tall marble obelisk with a gold tip and an eternal flame, between two pools
+        function drawMonument(g) {
+            landmarkBase(g);
+            for (const sx of [-1, 1]) {
+                poly(g, 0xC9BFAC, [P(sx * 25, 1), P(sx * 15, -4), P(sx * 5, 1), P(sx * 15, 6)]);
+                poly(g, 0x8FCFE6, [P(sx * 23, 1), P(sx * 15, -3), P(sx * 7, 1), P(sx * 15, 5)]);    // reflecting pools
+            }
+            groundShadow(g, 18, 0.12);
+            box(g, 0, 4, 16, 5, 0xE4DCCB, 0xD3C9B4, 0xC2B79F);
+            box(g, 0, -1, 11, 6, 0xEDE6D8, 0xDDD4C3, 0xC9BFAC);
+            faceL(g, 0, -1, 11, 0.25, 1.5, 6, 3, 0xD4AF37);                                         // plaque
+            // the tapering shaft: base half-width 8 at the top of the plinth, 4 at the top
+            const b = -7, h = 88, W = (w, y) => [P(-w, y), P(0, y + w / 2), P(w, y), P(0, y - w / 2)];
+            const lo = W(8, b), hi = W(4, b - h);
+            poly(g, 0xF2EEE6, [lo[0], lo[1], hi[1], hi[0]]);
+            poly(g, 0xD9D2C4, [lo[1], lo[2], hi[2], hi[1]]);
+            for (const f of [0.3, 0.75]) {                                                          // gold rings
+                const w = 8 - 4 * f, y = b - h * f, r = W(w, y), r2 = W(w - 0.1, y - 2.5);
+                poly(g, 0xD4AF37, [r[0], r[1], r2[1], r2[0]]);
+                poly(g, 0xB8962E, [r[1], r[2], r2[2], r2[1]]);
+            }
+            pyramid(g, 0, b - h, 4.5, 9, 0xE8B83F, shade(0xE8B83F, 0.75));
+        }
+
+        // The eternal flame on top of the monument (animated layer). Flames are drawn without the
+        // day/night tint (glowFill), so they always look bright, and glow at night.
+        function drawFlame(g, t) {
+            g.clear();
+            const x = 0, y = -106, f = Math.sin(t / 90) * 1.2 + Math.sin(t / 37) * 0.8;
+            if (LIGHT.glow > 0) { g.glowFill(LAMP_GLOW, 0.22 * LIGHT.glow); g.fillCircle(x, y - 3, 16); }
+            g.glowFill(0xF08A4B, 1);
+            g.fillTriangle(x - 4, y, x + 4, y, x + f * 0.6, y - 12 - f);
+            g.fillCircle(x, y, 4);
+            g.glowFill(0xFFE07A, 1);
+            g.fillTriangle(x - 2, y, x + 2, y, x + f * 0.3, y - 7 - f * 0.5);
+            g.fillCircle(x, y + 0.5, 2);
+        }
+
         function drawApartment(g, v = 0) {
             const walls = APT_WALLS[v % 5];
             const h = 104;
@@ -2784,6 +3088,10 @@
                 case "florist": return drawFlorist(g, b.variant);
                 case "bakery": return drawBakery(g, b.variant);
                 case "bookstore": return drawBookstore(g, b.variant);
+                case "scholar": return drawScholar(g);
+                case "owl": return drawOwl(g);
+                case "graduate": return drawGraduate(g);
+                case "monument": return drawMonument(g);
             }
         }
 
@@ -3159,9 +3467,13 @@
                     hideTooltip();
                 });
                 this.scale.on("resize", () => this.fit(false));
+                setTimeout(checkLandmarks, 700);   // celebrate landmarks unlocked since the last visit
             }
 
-            depthFor(dr, dc) { return 100 + (dr + dc) * 10 + (dc - dr) * 0.01; }
+            // Draw order: tiles further forward (bigger dr + dc) are drawn on top. Starts at 1000 so that
+            // even the back corner of the biggest island (dr + dc = -32) stays above the ground layer
+            // (depth 0), and the front corner (+32) stays below the clouds (8000).
+            depthFor(dr, dc) { return 1000 + (dr + dc) * 10 + (dc - dr) * 0.01; }
 
             place(g, dr, dc) {
                 const p = iso(dr, dc);
@@ -3293,6 +3605,8 @@
                             const anim = {
                                 fountain: { draw: (w, t) => drawFountainWater(w, t + seed * 911) },
                                 bakery: { draw: (w, t) => drawChimneySmoke(w, t, seed), hours: [6, 20] },
+                                graduate: { draw: (w, t) => drawSparkles(w, t, seed) },
+                                monument: { draw: (w, t) => drawFlame(w, t + seed * 333), margin: 80 },
                                 basketball: { draw: (w, t) => drawBasketballPlay(w, t, seed), hours: [7, 22], outdoor: true },
                                 tennis: { draw: (w, t) => drawTennisPlay(w, t, seed), hours: [7, 22], outdoor: true },
                                 school: { draw: (w, t) => drawSchoolKids(w, t, seed), hours: [7, 19], outdoor: true },
@@ -3347,6 +3661,11 @@
                 }
 
                 this.hits.sort((a, b) => this.depthFor(b.dr, b.dc) - this.depthFor(a.dr, a.dc));
+                if (this.placing) {   // the city changed while placing a landmark: refresh the free spots
+                    const spots = this.placeSpots(this.placing.key);
+                    this.placing.spots = spots;
+                    this.placing.keys = new Set(spots.map(s => keyOf(s.dr, s.dc)));
+                }
                 if (grew) this.fit(true);
                 this.syncTraffic();
             }
@@ -3374,6 +3693,12 @@
             /* ----- interaction ----- */
             handleClick(p) {
                 const wp = this.cam.getWorldPoint(p.x, p.y);
+                if (this.placing) {
+                    const spot = this.spotAt(wp);
+                    if (spot) placeLandmark(this.placing.key, spot);
+                    else toast("Tap one of the glowing spots to place it there.");
+                    return;
+                }
                 for (const h of this.hits) {
                     const c = iso(h.dr, h.dc);
                     if (wp.x >= c.x - h.hw && wp.x <= c.x + h.hw && wp.y >= c.y - h.h && wp.y <= c.y + HH) {
@@ -3382,6 +3707,62 @@
                     }
                 }
                 hideTooltip();
+            }
+
+            /* ----- placing a landmark -----
+               The free spots glow; tapping one places the landmark there. 1x1 landmarks can go on
+               any empty lot beside a street or path; the 2x2 stadium needs 4 empty tiles in a square. */
+            placeSpots(key) {
+                if (TYPES[key].size !== 2) return freeLots(state);
+                const k = state.roadRadius, used = occupiedSet(state), spots = [];
+                for (let dr = -k; dr < k; dr++) {
+                    for (let dc = -k; dc < k; dc++) {
+                        const cells = footprint({ dr, dc, size: 2 });
+                        if (cells.every(([r, c]) => isFree(state, used, r, c, k)) && cells.some(([r, c]) => touchesNetwork(state, r, c))) spots.push({ dr, dc });
+                    }
+                }
+                return spots;
+            }
+
+            startPlacing(key) {
+                hideTooltip();
+                let spots = this.placeSpots(key);
+                if (!spots.length && TYPES[key].size === 2 && findLot2(state, { dr: 0, dc: 0 })) {
+                    save(); this.rebuild(); spots = this.placeSpots(key);    // the island grew to make room
+                }
+                if (!spots.length) return toast("There's no free spot for it right now.");
+                this.placing = { key, spots, keys: new Set(spots.map(s => keyOf(s.dr, s.dc))) };
+                this.placeG = this.placeG || this.add.graphics().setDepth(1);
+                this.placeG.noSeason = true;
+                this.fit(true);
+                renderPlacing();
+            }
+
+            stopPlacing() {
+                this.placing = null;
+                if (this.placeG) this.placeG.clear();
+                renderPlacing();
+            }
+
+            // Which spot is under this world point? (screen position -> grid tile)
+            spotAt(wp) {
+                const fr = (wp.y / HH - wp.x / HW) / 2, fc = (wp.y / HH + wp.x / HW) / 2;
+                const two = TYPES[this.placing.key].size === 2;
+                const dr = two ? Math.floor(fr) : Math.round(fr), dc = two ? Math.floor(fc) : Math.round(fc);
+                return this.placing.keys.has(keyOf(dr, dc)) ? { dr, dc } : null;
+            }
+
+            // Pulsing gold diamonds on every free spot (drawn each frame while placing)
+            drawPlaceSpots(time) {
+                const g = this.placeG, two = TYPES[this.placing.key].size === 2;
+                const a = 0.5 + 0.22 * Math.sin(time / 250);
+                g.clear();
+                for (const s of this.placing.spots) {
+                    const c = iso(s.dr + (two ? 0.5 : 0), s.dc + (two ? 0.5 : 0)), k = two ? 2 : 1;
+                    const pts = [P(c.x, c.y - HH * k * 0.9), P(c.x + HW * k * 0.9, c.y), P(c.x, c.y + HH * k * 0.9), P(c.x - HW * k * 0.9, c.y)];
+                    g.glowFill(0xFFD66E, a); g.fillPoints(pts, true);
+                    g.lineStyle(2, 0xFFFFFF, 0.9); g.strokePoints(pts, true);
+                }
             }
 
             celebrate(dr, dc, colors) {
@@ -3930,6 +4311,7 @@
                 }
                 this.updateBirds(time, delta);
                 this.updateWeatherFx(time);
+                if (this.placing) this.drawPlaceSpots(time);
                 // someone new turns up at a bus stop a while after the last person got on
                 for (const st of this.stops.values()) {
                     if (STOP_WAITING.get(st.key) === false && time > st.backAt) {
@@ -3974,7 +4356,8 @@
             } else {
                 const b = h.b, t = TYPES[b.type];
                 add("b", `${t.icon} ${t.name}`);
-                add("span", b.type === "ruin" ? `Abandoned after ${fmtMin(b.minutes)}` : `${fmtMin(b.minutes)} of focus${b.tag ? " · " + b.tag : ""}`);
+                if (b.landmark) add("span", `✨ Landmark · ${t.landmark}h of lifetime focus`);
+                else add("span", b.type === "ruin" ? `Abandoned after ${fmtMin(b.minutes)}` : `${fmtMin(b.minutes)} of focus${b.tag ? " · " + b.tag : ""}`);
                 add("span", fmtDate(b.date));
             }
             const wrap = tooltipEl.parentElement.getBoundingClientRect();
@@ -4354,6 +4737,115 @@
         }
 
         // The "what should go here?" pop-up shown after a finished session
+        /* ----- Landmarks -----
+           One of each, free, unlocked by lifetime focus hours. A landmark is "placed" once a
+           building of its type is in the city (players who built stadiums before the update
+           already have the Stadium landmark). Unlocks are celebrated once (state.landmarksSeen). */
+        function landmarkPlaced(key) { return state.buildings.some(b => b.type === key); }
+
+        function renderLandmarks() {
+            const hours = unlockInfo().hours, list = $("landmarks");
+            list.replaceChildren();
+            for (const key of LANDMARKS) {
+                const t = TYPES[key], placed = landmarkPlaced(key), ready = !placed && hours >= t.landmark;
+                const li = document.createElement("li");
+                li.className = "lm " + (placed ? "placed" : ready ? "ready" : "locked");
+                const e = document.createElement("span"); e.className = "e"; e.textContent = t.icon;
+                const info = document.createElement("div"); info.className = "info";
+                const name = document.createElement("b"); name.textContent = t.name;
+                const sub = document.createElement("small");
+                info.append(name, sub);
+                li.append(e, info);
+                if (placed) sub.textContent = "✓ In your city";
+                else if (ready) {
+                    sub.textContent = `Unlocked at ${t.landmark}h · ready to place`;
+                    const btn = document.createElement("button");
+                    btn.className = "btn primary";
+                    btn.textContent = "Place";
+                    btn.addEventListener("click", () => beginPlacing(key));
+                    li.append(btn);
+                } else {
+                    sub.textContent = `🔒 ${t.landmark}h · ${(t.landmark - hours).toFixed(t.landmark - hours < 10 ? 1 : 0)}h to go`;
+                    const bar = document.createElement("div"); bar.className = "mini";
+                    const fill = document.createElement("i"); fill.style.width = Math.min(100, hours / t.landmark * 100) + "%";
+                    bar.append(fill); info.append(bar);
+                }
+                list.append(li);
+            }
+        }
+
+        // Newly unlocked landmarks are celebrated one at a time (after any building choice is done)
+        const lmQueue = [];
+        function checkLandmarks() {
+            if (!city || !state.onboarded || state.pendingBuild) return;   // (waits for the map to load)
+            const seen = Array.isArray(state.landmarksSeen) ? state.landmarksSeen : (state.landmarksSeen = []);
+            const hours = unlockInfo().hours;
+            let changed = false;
+            for (const key of LANDMARKS) {
+                if (hours >= TYPES[key].landmark && !seen.includes(key)) {
+                    seen.push(key);
+                    changed = true;
+                    if (!landmarkPlaced(key)) lmQueue.push(key);
+                }
+            }
+            if (changed) save();
+            if (lmQueue.length && $("lmModal").classList.contains("hidden") && !(city && city.placing)) showLandmarkModal(lmQueue.shift());
+        }
+
+        function showLandmarkModal(key) {
+            const t = TYPES[key];
+            $("lmArt").textContent = t.icon;
+            $("lmArt").style.animation = "none"; void $("lmArt").offsetWidth; $("lmArt").style.animation = "";  // replay the pop
+            $("lmKicker").textContent = `🎉 ${t.landmark} hours of focus!`;
+            $("lmTitle").textContent = `Landmark unlocked: ${t.name}`;
+            $("lmText").textContent = t.blurb + (t.size === 2 ? " It takes a 2×2 space." : "");
+            $("lmPlace").onclick = () => { $("lmModal").classList.add("hidden"); beginPlacing(key); };
+            $("lmLater").onclick = () => { $("lmModal").classList.add("hidden"); renderAll(); };
+            $("lmModal").classList.remove("hidden");
+            chime();
+            if (city) {
+                const colors = [0xF2C14E, 0xFFFFFF, 0xE8B83F, 0xF28CA0, 0x5B8DD6];
+                [0, 350, 700].forEach(d => setTimeout(() => city.celebrate((Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, colors), d));
+            }
+        }
+
+        function beginPlacing(key) {
+            if (!city || landmarkPlaced(key)) return;
+            window.scrollTo({ top: 0, behavior: "smooth" });   // on phones, bring the map into view
+            city.startPlacing(key);
+        }
+
+        // The bar at the bottom of the map while placing (it replaces the session banner meanwhile)
+        function renderPlacing() {
+            const p = city && city.placing;
+            $("placeBar").classList.toggle("hidden", !p);
+            if (p) {
+                const t = TYPES[p.key];
+                $("placeText").textContent = `${t.icon} Tap a glowing spot to place the ${t.name}`;
+                $("focusBanner").classList.add("hidden");
+            } else renderSetup();
+        }
+
+        function placeLandmark(key, spot) {
+            if (landmarkPlaced(key)) return city.stopPlacing();
+            const t = TYPES[key];
+            const b = {
+                id: state.nextId++, type: key, dr: spot.dr, dc: spot.dc, minutes: 0, tag: "",
+                date: new Date().toISOString(), variant: Math.floor(Math.random() * 5), landmark: true
+            };
+            if (t.size === 2) b.size = 2;
+            state.buildings.push(b);
+            ensureGrid(state);
+            save();
+            city.stopPlacing();
+            city.rebuild(b.id);
+            const c = centerOf(b);
+            city.celebrate(c.dr, c.dc, [0xF2C14E, 0xFFFFFF, 0xE8B83F, 0x5DAF6F]);
+            chime();
+            toast(`${t.icon} The ${t.name} now stands in your city!`);
+            renderAll();
+        }
+
         function renderChooser() {
             const pb = state.pendingBuild;
             $("chooser").classList.toggle("hidden", !pb);
@@ -4398,7 +4890,11 @@
             }
         }
 
-        function renderAll() { renderSetup(); renderStats(); renderHistory(); renderChooser(); }
+        function renderAll() {
+            renderSetup(); renderStats(); renderHistory(); renderChooser(); renderLandmarks();
+            if (city && city.placing) $("focusBanner").classList.add("hidden");
+            checkLandmarks();
+        }
 
         // tier shortcut buttons (renderSetup fills in the text and locked state)
         for (const key of BUILD_ORDER) {
@@ -4416,6 +4912,9 @@
             });
             $("tiers").appendChild(btn);
         }
+
+        $("placeCancel").addEventListener("click", () => city && city.stopPlacing());
+        document.addEventListener("keydown", e => { if (e.key === "Escape" && city && city.placing) city.stopPlacing(); });
 
         $("dur").addEventListener("input", e => { state.duration = Number(e.target.value); state.pick = null; save(); renderSetup(); });
         $("tag").value = state.tag;
