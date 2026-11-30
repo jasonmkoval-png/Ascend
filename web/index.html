@@ -1665,6 +1665,12 @@
             const hh = hw / 2, apex = P(cx, cy - rh);
             poly(g, left, [P(cx - hw, cy), P(cx, cy + hh), apex]);
             poly(g, right, [P(cx, cy + hh), P(cx + hw, cy), apex]);
+            if (SEASON.name === "winter") {
+                // snow over the top 70% of the roof, leaving a coloured strip along the eaves
+                const k = 0.7, at = (p) => P(apex.x + (p.x - apex.x) * k, apex.y + (p.y - apex.y) * k);
+                poly(g, mixColor(left, 0xFFFFFF, 0.82), [at(P(cx - hw, cy)), at(P(cx, cy + hh)), apex]);
+                poly(g, mixColor(right, 0xFFFFFF, 0.75), [at(P(cx, cy + hh)), at(P(cx + hw, cy)), apex]);
+            }
         }
 
         // Rectangles painted onto the left / right wall of a box (windows, doors)
@@ -1683,6 +1689,7 @@
         }
 
         function drawTree(g, x, y, s = 1, color = 0x5FA35A, pine = false) {
+            const seed = x * 3.1 + y * 7.7 + color % 97;
             g.fillStyle(0x1F3D26, 0.14);
             g.fillEllipse(x + 4 * s, y + 1, 20 * s, 8 * s);
             g.fillStyle(0x8A5A3C, 1);
@@ -1690,13 +1697,18 @@
             if (pine) {
                 poly(g, shade(color, 0.85), [P(x, y - 34 * s), P(x - 9 * s, y - 7 * s), P(x + 9 * s, y - 7 * s)]);
                 poly(g, color, [P(x, y - 34 * s), P(x - 9 * s, y - 7 * s), P(x, y - 9 * s)]);
+                if (SEASON.name === "winter") poly(g, 0xF6F9FB, [P(x, y - 34 * s), P(x - 4 * s, y - 22 * s), P(x + 4 * s, y - 22 * s)]); // snowy tip
             } else {
+                // spring: one tree in five is a cherry tree in full pink bloom
+                if (SEASON.name === "spring" && hash(seed, 1.7) < 0.2) color = 0xF2A7BE;
+                color = leafColor(color, seed);
                 g.fillStyle(shade(color, 0.88), 1);
                 g.fillCircle(x + 1 * s, y - 15 * s, 9.5 * s);
                 g.fillStyle(color, 1);
                 g.fillCircle(x - 1 * s, y - 16 * s, 8.5 * s);
                 g.fillStyle(shade(color, 1.18), 1);
                 g.fillCircle(x - 3.5 * s, y - 19 * s, 4.5 * s);
+                treeSeason(g, x, y - 16 * s, 9 * s, seed);
             }
         }
 
@@ -1757,12 +1769,105 @@
             let t = Phaser.Math.Clamp((h - a[0]) / (b[0] - a[0]), 0, 1);
             t = t * t * (3 - 2 * t); // ease in and out, so changes start and end gently
             const v = a.map((x, j) => Math.round((x + (b[j] - x) * t) * LIGHT_STEPS) / LIGHT_STEPS);
-            const key = v.slice(1).join(",");
+            // rain and snow make it a little darker (in steps of 10%, so it repaints gently)
+            updateWeather();
+            const wet = Math.round(WEATHER.amount * 10) / 10;
+            for (let j = 1; j <= 3; j++) v[j] = Math.round(v[j] * (1 - 0.14 * wet) * LIGHT_STEPS) / LIGHT_STEPS;
+            const key = v.slice(1).join(",") + "|" + SEASON.name + "|" + wet;
             if (key === LIGHT.key) return false;
             [, LIGHT.r, LIGHT.g, LIGHT.b, LIGHT.glow, LIGHT.lit] = v;
             LIGHT.day = LIGHT.r === 1 && LIGHT.g === 1 && LIGHT.b === 1 && LIGHT.glow === 0;
             LIGHT.key = key;
+            WEATHER.drawn = wet;   // what the city was painted for (umbrellas, grey clouds)
             return true;
+        }
+
+        /* =========================================================
+           SEASONS AND WEATHER
+           The season follows the real calendar (flipped for the southern hemisphere).
+           Weather is worked out from the date in 3-hour blocks, so it is the same for
+           everyone and doesn't change on reload. Snow falls in winter, rain otherwise.
+           ========================================================= */
+        const SEASON_DEBUG = new URLSearchParams(location.search).get("season");
+        const WEATHER_DEBUG = new URLSearchParams(location.search).get("weather");
+        const SEASON = { name: "summer", map: null };
+        const WEATHER = { kind: "rain", amount: 0, drawn: 0 };   // amount: 0 = dry, 1 = full shower
+        const WET_CHANCE = { winter: 0.35, spring: 0.22, summer: 0.12, fall: 0.25 };
+
+        // Is the user south of the equator? Known southern time zones, or summer time in January.
+        function southernHemisphere() {
+            try {
+                const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+                if (/^(Australia|Antarctica)\/|^Pacific\/(Auckland|Chatham|Fiji|Noumea|Tongatapu|Efate)|^America\/(Argentina|Santiago|Sao_Paulo|Montevideo|Asuncion|Punta_Arenas)|^Africa\/(Johannesburg|Maputo|Harare|Windhoek|Lusaka|Gaborone|Maseru|Mbabane|Blantyre)|^Indian\/(Mauritius|Reunion|Antananarivo)/.test(tz)) return true;
+                const y = new Date().getFullYear();
+                return new Date(y, 0, 1).getTimezoneOffset() < new Date(y, 6, 1).getTimezoneOffset();
+            } catch (e) { return false; }
+        }
+        const SOUTH = southernHemisphere();
+
+        function seasonNow() {
+            if (["winter", "spring", "summer", "fall"].includes(SEASON_DEBUG)) return SEASON_DEBUG;
+            const north = ["winter", "winter", "spring", "spring", "spring", "summer", "summer", "summer", "fall", "fall", "fall", "winter"];
+            const s = north[new Date().getMonth()];
+            return SOUTH ? { winter: "summer", spring: "fall", summer: "winter", fall: "spring" }[s] : s;
+        }
+
+        // Grass colours used for lawns, and the flower colours, in each season
+        const GRASS = [0xA6D888, 0x9ED281, 0x82BC63, 0x6FA752, 0xB9E29E, 0x8CCB72];
+        const FLOWERS = [0xF28CA0, 0xFFE07A, 0xB99AE8];
+        function seasonMap(name) {
+            const m = new Map();
+            if (name === "winter") {
+                const snow = [0xEEF3F6, 0xE6EDF1, 0xDCE5EA, 0xCDD9DF, 0xF2F6F8, 0xE3EBEF];
+                GRASS.forEach((c, i) => m.set(c, snow[i]));
+                FLOWERS.forEach(c => m.set(c, 0xFFFFFF));                  // flowers under snow
+            } else if (name === "fall") {
+                GRASS.forEach(c => m.set(c, mixColor(c, 0xD8C98A, 0.35)));  // drier, yellower grass
+            } else if (name === "spring") {
+                GRASS.forEach(c => m.set(c, mixColor(c, 0xB5E890, 0.25)));  // fresh green
+            }
+            return m.size ? c => (m.has(c) ? m.get(c) : c) : null;
+        }
+
+        // Re-check the season and weather. (Called from updateLight every few seconds.)
+        function updateWeather() {
+            const name = seasonNow();
+            if (name !== SEASON.name || !SEASON.ready) { SEASON.name = name; SEASON.map = seasonMap(name); SEASON.ready = true; }
+            WEATHER.kind = name === "winter" ? "snow" : "rain";
+            if (WEATHER_DEBUG === "rain" || WEATHER_DEBUG === "snow") { WEATHER.kind = WEATHER_DEBUG; WEATHER.amount = 1; return; }
+            if (WEATHER_DEBUG === "clear") { WEATHER.amount = 0; return; }
+            const BLOCK = 3 * 3600 * 1000;
+            const t = Date.now() - new Date().getTimezoneOffset() * 60000;   // local time
+            const b = Math.floor(t / BLOCK), f = (t % BLOCK) / BLOCK;
+            const wetBlock = n => hash(n * 1.31, 7.7) < WET_CHANCE[name];
+            if (!wetBlock(b)) { WEATHER.amount = 0; return; }
+            // fade in over the first ~20 minutes and out over the last (unless the next block is wet too)
+            const ramp = 0.11;
+            const inAmt = wetBlock(b - 1) ? 1 : Math.min(1, f / ramp);
+            const outAmt = wetBlock(b + 1) ? 1 : Math.min(1, (1 - f) / ramp);
+            const k = Math.min(inAmt, outAmt);
+            WEATHER.amount = k * k * (3 - 2 * k);
+        }
+
+        // Tree leaves in this season. seed picks a colour so trees aren't all the same.
+        const AUTUMN = [0xE0913A, 0xD9623F, 0xE8B83F, 0xC2553A, 0xA9B44A];
+        function leafColor(color, seed) {
+            if (SEASON.name === "fall") return AUTUMN[Math.floor(hash(seed, 3.3) * AUTUMN.length)];
+            if (SEASON.name === "winter") return mixColor(color, 0xC9D6D0, 0.45);   // frosty
+            return color;
+        }
+
+        // Extra seasonal touches on a tree whose crown is centred at (x, cy) with radius r
+        function treeSeason(g, x, cy, r, seed) {
+            if (SEASON.name === "winter") {
+                g.fillStyle(0xF6F9FB, 1); g.fillEllipse(x - r * 0.15, cy - r * 0.55, r * 1.5, r * 0.7);   // snow on top
+            } else if (SEASON.name === "spring" && hash(seed, 9.1) < 0.55) {
+                g.fillStyle(hash(seed, 4.2) < 0.5 ? 0xF7B8CC : 0xFFFFFF, 1);                    // blossom
+                for (let i = 0; i < 6; i++) {
+                    const a = i * 2.4 + seed, d = r * (0.3 + 0.5 * hash(i, seed));
+                    g.fillRect(x + Math.cos(a) * d - 1, cy + Math.sin(a) * d * 0.8 - 1, 2.2, 2.2);
+                }
+            }
         }
 
         function tintColor(c) {
@@ -1786,6 +1891,7 @@
             const rawFill = G.fillStyle, rawLine = G.lineStyle, rawClear = G.clear;
             G.lightColor = function (c) {
                 if (typeof c !== "number") return c;
+                if (SEASON.map && !this.noSeason) c = SEASON.map(c);   // snowy / autumn grass (not people or cars)
                 if (LIGHT.glow > 0 && !this.noGlow && (c === WIN || c === WIN_R || c === WIN_LIT)) {
                     this._win = (this._win || 0) + 1;   // counts windows, so each one is decided the same way every repaint
                     if (c === WIN_LIT || hash(this.lightSeed || 0, this._win) < LIGHT.lit)
@@ -1865,11 +1971,13 @@
         }
 
         // A small, cheap tree for lining streets (fewer shapes than drawTree, because there are many)
-        function drawStreetTree(g, x, y, color) {
+        function drawStreetTree(g, x, y, color, seed = 0) {
+            color = leafColor(color, seed);
             g.fillStyle(0x1F3D26, 0.14); g.fillRect(x - 3, y - 1, 10, 3);         // shadow
             g.fillStyle(0x8A5A3C, 1); g.fillRect(x - 1, y - 6, 2, 6);             // trunk
             g.fillStyle(color, 1); g.fillCircle(x, y - 11, 6);                    // crown
             g.fillStyle(shade(color, 1.18), 1); g.fillCircle(x - 2, y - 13, 3);    // highlight
+            treeSeason(g, x, y - 11, 6, seed);
         }
 
         function drawBench(g, x, y) {
@@ -1881,7 +1989,7 @@
         function drawStreetGroup(g, grp) {
             for (const it of grp.items) {
                 const x = (it.v - grp.v - (it.u - grp.u)) * HW, y = (it.u - grp.u + it.v - grp.v) * HH;
-                if (it.kind === "tree") drawStreetTree(g, x, y, (hash(it.u * 3, it.v * 5) > 0.5) ? 0x5FA35A : 0x6DB462);
+                if (it.kind === "tree") drawStreetTree(g, x, y, (hash(it.u * 3, it.v * 5) > 0.5) ? 0x5FA35A : 0x6DB462, it.u * 13.1 + it.v * 7.3);
                 else if (it.kind === "bench") drawBench(g, x, y);
                 else if (it.kind === "busstop") drawBusStop(g, x, y, it.alongDc, STOP_WAITING.get(it.key) !== false);
                 else drawLamp(g, x, y);
@@ -2598,7 +2706,16 @@
             if (r < 0.22) drawTree(g, ox, oy, 1, col);
             else if (r < 0.32) { drawTree(g, ox - 10, oy - 3, 0.9, col); drawTree(g, ox + 10, oy + 4, 1.1, greens[0]); }
             else if (r < 0.4) drawTree(g, ox, oy, 1, 0x4E8F5A, true);
-            else if (r < 0.48) {
+            else if (r < 0.48 && SEASON.name === "winter") {
+                // in winter the flower patches are under snow; some have a snowman
+                if (hash(dr + 1, dc + 2) < 0.5) {
+                    g.fillStyle(0x1F3D26, 0.12); g.fillEllipse(ox + 3, oy + 1, 14, 5);
+                    g.fillStyle(0xFFFFFF, 1); g.fillCircle(ox, oy - 4, 5); g.fillCircle(ox, oy - 11, 3.5);
+                    g.fillStyle(0x34394A, 1); g.fillRect(ox - 1.5, oy - 12.5, 1, 1); g.fillRect(ox + 0.8, oy - 12.5, 1, 1);
+                    g.fillStyle(0xF08A4B, 1); g.fillTriangle(ox, oy - 11.5, ox + 4, oy - 11, ox, oy - 10.3); // carrot nose
+                    g.fillStyle(0xC0392B, 1); g.fillRect(ox - 3, oy - 8.5, 6, 1.5);                         // scarf
+                } else return false;
+            } else if (r < 0.48) {
                 const fl = [0xF28CA0, 0xFFE07A, 0xFFFFFF, 0xB99AE8];
                 for (let i = 0; i < 6; i++) {
                     g.fillStyle(fl[i % 4], 1);
@@ -2658,7 +2775,14 @@
             g.fillStyle(0x4A4F63, 1); g.fillRect(-1.6, -4, 1.3, 4); g.fillRect(0.3, -4, 1.3, 4); // legs
             g.fillStyle(shirt, 1); g.fillRect(-2.2, -8.5, 4.4, 4.5); g.fillRect(-1.7, -9, 3.4, 5.5); // body (rounded look, cheap)
             g.fillStyle(skin, 1); g.fillCircle(0, -10.8, 1.9);                              // head
+            if (WEATHER.kind === "rain" && WEATHER.drawn >= 0.3) {                          // umbrella in the rain
+                g.lineStyle(0.8, 0x4A4F63, 1); g.lineBetween(1.5, -7, 1.5, -14);
+                const col = UMBRELLAS[shirt % UMBRELLAS.length], pts = [];
+                for (let i = 0; i <= 8; i++) { const a = Math.PI + i / 8 * Math.PI; pts.push(P(1.5 + Math.cos(a) * 6, -14 + Math.sin(a) * 3.5)); }
+                poly(g, col, pts);
+            }
         }
+        const UMBRELLAS = [0xE07A5F, 0x5B8DD6, 0xF2C14E, 0x34394A, 0xC46BAE, 0x6FAF73];
 
         // Cars are little boxes. alongDc = driving along the dc direction (otherwise along dr).
         // Only redrawn when the car turns onto the other axis.
@@ -3027,13 +3151,14 @@
                             const seed = b.id % 997;
                             const anim = {
                                 fountain: { draw: (w, t) => drawFountainWater(w, t + seed * 911) },
-                                basketball: { draw: (w, t) => drawBasketballPlay(w, t, seed), hours: [7, 22] },
-                                tennis: { draw: (w, t) => drawTennisPlay(w, t, seed), hours: [7, 22] },
-                                school: { draw: (w, t) => drawSchoolKids(w, t, seed), hours: [7, 19] },
-                                stadium: { draw: (w, t) => drawStadiumCrowd(w, t, seed), hours: [9, 23], margin: 110 }
+                                basketball: { draw: (w, t) => drawBasketballPlay(w, t, seed), hours: [7, 22], outdoor: true },
+                                tennis: { draw: (w, t) => drawTennisPlay(w, t, seed), hours: [7, 22], outdoor: true },
+                                school: { draw: (w, t) => drawSchoolKids(w, t, seed), hours: [7, 19], outdoor: true },
+                                stadium: { draw: (w, t) => drawStadiumCrowd(w, t, seed), hours: [9, 23], margin: 110, outdoor: true }
                             }[b.type];
                             if (anim) {
                                 const w = this.add.graphics();
+                                w.noSeason = true;
                                 w.setPosition(g.x, g.y).setDepth(g.depth + 0.5);
                                 this.objs.push(w);
                                 this.anims.push({ g: w, ...anim });
@@ -3152,7 +3277,7 @@
                 for (let i = 0; i < 4; i++) {
                     const g = this.add.graphics().setDepth(8000).setAlpha(0.85);
                     g.paint = gg => {
-                        gg.fillStyle(0xFFFFFF, 1);
+                        gg.fillStyle(mixColor(0xFFFFFF, 0x9AA3AD, WEATHER.drawn * 0.7), 1);   // grey rain clouds
                         gg.fillCircle(0, 0, 18); gg.fillCircle(20, -6, 22); gg.fillCircle(42, 0, 16);
                         gg.fillRect(0, 0, 42, 14);
                     };
@@ -3161,11 +3286,55 @@
                 }
             }
 
+            /* ----- falling rain, snow, leaves and petals -----
+               One layer drawn over the visible part of the world each frame. Each particle's
+               position comes from its number and the time (no objects to create or move), and
+               sizes are divided by the zoom so they look the same at any zoom level. */
+            updateWeatherFx(time) {
+                const g = this.weatherG || (this.weatherG = this.add.graphics().setDepth(9500));
+                g.noSeason = true;
+                g.clear();
+                const v = this.cam.worldView, z = this.cam.zoom, T = time / 1000;
+                const at = (u, w) => [v.x + (((u % 1) + 1) % 1) * v.width, v.y + (w % 1) * v.height];
+                const wet = WEATHER.amount;
+
+                if (WEATHER.kind === "rain" && wet > 0.02) {
+                    g.lineStyle(1.3 / z, 0x9FB8D0, 0.7);
+                    for (let i = 0, n = Math.round(110 * wet); i < n; i++) {
+                        const [x, y] = at(hash(i, 1.1) + T * 0.05, hash(i, 2.2) + T * (1.1 + hash(i, 3.3) * 0.5));
+                        g.lineBetween(x, y, x - 3 / z, y + 13 / z);
+                    }
+                }
+                // in winter a few flakes are always drifting down; on snowy days lots
+                const snow = WEATHER.kind === "snow" ? Math.max(wet, SEASON.name === "winter" ? 0.15 : 0) : 0;
+                if (snow > 0.02) {
+                    g.fillStyle(0xFFFFFF, 0.9);
+                    for (let i = 0, n = Math.round(100 * snow); i < n; i++) {
+                        const [x, y] = at(hash(i, 1.1) + Math.sin(T * 0.8 + i) * 0.015 + T * 0.01, hash(i, 2.2) + T * (0.08 + 0.06 * hash(i, 3.3)));
+                        const s = (1.6 + hash(i, 4.4) * 1.6) / z;
+                        g.fillRect(x, y, s, s);
+                    }
+                }
+                // autumn leaves and spring petals tumbling down
+                const drift = SEASON.name === "fall" ? AUTUMN : SEASON.name === "spring" ? [0xF7B8CC, 0xFFFFFF, 0xF2A7BE] : null;
+                if (drift) {
+                    const size = (SEASON.name === "fall" ? 3.2 : 2.2) / z;
+                    for (let i = 0; i < 14; i++) {
+                        const [x, y] = at(hash(i, 5.5) + Math.sin(T * 0.9 + i * 1.7) * 0.03, hash(i, 6.6) + T * (0.04 + 0.03 * hash(i, 7.7)));
+                        const a = T * (1.5 + hash(i, 8.8)) + i, ca = Math.cos(a) * size, sa = Math.sin(a) * size * 0.5;
+                        g.fillStyle(drift[i % drift.length], 0.95);
+                        g.fillTriangle(x - ca, y - sa, x + sa, y - ca * 0.5, x + ca, y + sa);   // a little diamond that spins
+                        g.fillTriangle(x - ca, y - sa, x - sa, y + ca * 0.5, x + ca, y + sa);
+                    }
+                }
+            }
+
             /* ----- birds -----
                Small flocks in a V, flapping across the sky during the day (more as the town grows).
                All birds are drawn into one layer above the city. */
             updateBirds(time, delta) {
                 const g = this.birdG || (this.birdG = this.add.graphics().setDepth(8100));
+                g.noSeason = true;
                 const want = Math.min(4, 1 + Math.floor(hallLevel() / 3));
                 const s = 2 * this.k + 1, range = s * HW * 1.6 + 150;
                 if (!this.flocks || this.flocks.length !== want) {
@@ -3175,7 +3344,7 @@
                     }));
                 }
                 g.clear();
-                if (LIGHT.glow > 0.5) return;                       // birds roost at night
+                if (LIGHT.glow > 0.5 || WEATHER.amount > 0.2) return;   // birds shelter at night and in bad weather
                 g.lineStyle(1.7, 0x4A4F63, 0.85);
                 for (const f of this.flocks) {
                     f.x += f.dir * f.sp * delta / 1000;
@@ -3205,7 +3374,7 @@
                 // the first few walkers have a dog
                 const dogs = dogCount(lvl, walkers);
                 this.movers.filter(m => m.kind === "ped").forEach((m, i) => {
-                    if (i < dogs && !m.dog) m.dog = { g: this.add.graphics(), color: pick(DOG_COLORS), trail: [] };
+                    if (i < dogs && !m.dog) { m.dog = { g: this.add.graphics(), color: pick(DOG_COLORS), trail: [] }; m.dog.g.noSeason = true; }
                     if (i >= dogs && m.dog) { m.dog.g.destroy(); m.dog = null; }
                 });
                 for (const m of this.movers) if (!m.placed) this.spawn(m);
@@ -3221,6 +3390,7 @@
                         side: isCar ? 1 : (Math.random() < 0.5 ? 1 : -1), // which side of the street to walk on
                         color: kind === "bus" ? 0xF2C14E : pick(CAR_COLORS), phase: Math.random() * 6.28, alongDc: null
                     };
+                    m.g.noSeason = true;                     // shirts and paint don't turn snowy
                     if (kind === "car") m.g.noGlow = true;   // windscreens are not house lights (bus windows do light up)
                     if (!isCar) { m.shirt = pick(SHIRTS); m.skin = pick(SKINS); drawPedestrian(m.g, m.shirt, m.skin); }
                     this.movers.push(m);
@@ -3611,11 +3781,13 @@
                 for (const a of this.anims) {
                     const w = a.g, m = a.margin || 45;
                     if (w.x < view.x - m || w.x > view.right + m || w.y < view.y - m / 2 || w.y > view.bottom + m * 1.5) continue;
-                    const busy = !a.hours || (hour >= a.hours[0] && hour < a.hours[1]);
+                    // outdoor games stop while it rains or snows hard
+                    const busy = (!a.hours || (hour >= a.hours[0] && hour < a.hours[1])) && !(a.outdoor && WEATHER.amount > 0.4);
                     if (busy) { a.draw(w, time); a.empty = false; }
                     else if (!a.empty) { w.clear(); a.empty = true; }
                 }
                 this.updateBirds(time, delta);
+                this.updateWeatherFx(time);
                 // someone new turns up at a bus stop a while after the last person got on
                 for (const st of this.stops.values()) {
                     if (STOP_WAITING.get(st.key) === false && time > st.backAt) {
