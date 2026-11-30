@@ -1649,6 +1649,128 @@
         }
 
         /* =========================================================
+           DAY AND NIGHT (follows the user's local clock)
+           Instead of laying a dark sheet over the city, every colour is tinted as it is
+           drawn (see the Graphics hook below). Windows and lamps skip the darkening and
+           glow instead, so they light up correctly even when partly behind other buildings.
+           ========================================================= */
+        // hour -> [red, green, blue multipliers, glow, litShare]
+        //   glow:     how strongly windows and street lamps shine (0 = daytime, 1 = full night)
+        //   litShare: the share of windows that have their lights on
+        const NIGHT = [0.36, 0.42, 0.68];
+        const SKY_KEYS = [
+            [0, ...NIGHT, 1, 0.45],
+            [4.5, ...NIGHT, 1, 0.3],
+            [6, 0.9, 0.8, 0.86, 0.45, 0.5],     // dawn: soft pink
+            [7.5, 1, 1, 1, 0, 0.6],             // day
+            [17, 1, 1, 1, 0, 0.8],
+            [18.5, 1, 0.87, 0.78, 0.25, 0.85],  // sunset: warm orange
+            [19.5, 0.58, 0.52, 0.74, 0.8, 0.85], // dusk
+            [20.5, 0.4, 0.45, 0.7, 1, 0.85],    // night
+            [23, ...NIGHT, 1, 0.65],
+            [24, ...NIGHT, 1, 0.45]
+        ];
+        const LIGHT_STEPS = 48;        // lighting changes in small steps; each step repaints the city once
+        const GLOW = 0xFFD66E;         // colour of a lit window at night
+        const LAMP_GLOW = 0xFFE7A0;    // colour of street-lamp light
+
+        // Testing helpers: ?hour=21.5 fixes the time, ?daycycle=60 plays a whole day in 60 seconds
+        const LIGHT_DEBUG = (() => {
+            const q = new URLSearchParams(location.search);
+            const hour = parseFloat(q.get("hour")), cycle = parseFloat(q.get("daycycle"));
+            return { hour: isFinite(hour) ? ((hour % 24) + 24) % 24 : null, cycle: cycle > 0 ? cycle : null };
+        })();
+
+        function localHour() {
+            if (LIGHT_DEBUG.cycle) return (Date.now() / 1000 / LIGHT_DEBUG.cycle * 24) % 24;
+            if (LIGHT_DEBUG.hour !== null) return LIGHT_DEBUG.hour;
+            const d = new Date();
+            return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
+        }
+
+        // The current lighting. day = true means "no tint at all" (fast path).
+        const LIGHT = { r: 1, g: 1, b: 1, glow: 0, lit: 0.6, day: true, key: "" };
+
+        // Recalculate the lighting for the current time. Returns true if it changed enough to repaint.
+        function updateLight() {
+            const h = localHour();
+            let i = 0;
+            while (i < SKY_KEYS.length - 2 && h >= SKY_KEYS[i + 1][0]) i++;
+            const a = SKY_KEYS[i], b = SKY_KEYS[i + 1];
+            let t = Phaser.Math.Clamp((h - a[0]) / (b[0] - a[0]), 0, 1);
+            t = t * t * (3 - 2 * t); // ease in and out, so changes start and end gently
+            const v = a.map((x, j) => Math.round((x + (b[j] - x) * t) * LIGHT_STEPS) / LIGHT_STEPS);
+            const key = v.slice(1).join(",");
+            if (key === LIGHT.key) return false;
+            [, LIGHT.r, LIGHT.g, LIGHT.b, LIGHT.glow, LIGHT.lit] = v;
+            LIGHT.day = LIGHT.r === 1 && LIGHT.g === 1 && LIGHT.b === 1 && LIGHT.glow === 0;
+            LIGHT.key = key;
+            return true;
+        }
+
+        function tintColor(c) {
+            if (LIGHT.day) return c;
+            return (Math.round(((c >> 16) & 255) * LIGHT.r) << 16) |
+                (Math.round(((c >> 8) & 255) * LIGHT.g) << 8) |
+                Math.round((c & 255) * LIGHT.b);
+        }
+
+        function mixColor(c1, c2, t) {
+            const ch = s => Math.round(((c1 >> s) & 255) * (1 - t) + ((c2 >> s) & 255) * t) << s;
+            return ch(16) | ch(8) | ch(0);
+        }
+
+        // Hook into Phaser Graphics so every colour passes through the day/night tint.
+        // Window colours (WIN, WIN_R, WIN_LIT) glow at night instead of getting darker.
+        // Set g.noGlow = true on objects whose "windows" are not lights (car windscreens).
+        // Set g.lightSeed to vary which windows are lit from building to building.
+        (function hookGraphics() {
+            const G = Phaser.GameObjects.Graphics.prototype;
+            const rawFill = G.fillStyle, rawLine = G.lineStyle, rawClear = G.clear;
+            G.lightColor = function (c) {
+                if (typeof c !== "number") return c;
+                if (LIGHT.glow > 0 && !this.noGlow && (c === WIN || c === WIN_R || c === WIN_LIT)) {
+                    this._win = (this._win || 0) + 1;   // counts windows, so each one is decided the same way every repaint
+                    if (c === WIN_LIT || hash(this.lightSeed || 0, this._win) < LIGHT.lit)
+                        return mixColor(tintColor(c), GLOW, LIGHT.glow);
+                }
+                return tintColor(c);
+            };
+            G.fillStyle = function (color, alpha) { return rawFill.call(this, this.lightColor(color), alpha); };
+            G.lineStyle = function (w, color, alpha) { return rawLine.call(this, w, this.lightColor(color), alpha); };
+            G.clear = function () { this._win = 0; return rawClear.call(this); };
+            G.glowFill = function (color, alpha) { return rawFill.call(this, color, alpha); }; // untinted light
+        })();
+
+        // Street lamps stand on every other straight piece of street, alternating sides.
+        // Returns [{dr, dc, x, y}] where x, y is the lamp's offset from the tile centre in pixels.
+        function lampSpots(s) {
+            const spots = [];
+            for (const k in s.roads) {
+                if (s.roads[k] !== "road") continue;
+                const [dr, dc] = k.split(",").map(Number);
+                if (isHall(dr, dc) || ((dr + dc) & 1)) continue;
+                const links = DIRS.filter(([a, b]) => isStreet(s, dr + a, dc + b));
+                if (links.length !== 2 || links[0][0] !== -links[1][0] || links[0][1] !== -links[1][1]) continue;
+                const side = (((dr + dc) >> 1) & 1) ? 0.42 : -0.42;
+                const [a, b] = links[0][0] ? [0, side] : [side, 0]; // step sideways off the road
+                spots.push({ dr, dc, x: (b - a) * HW, y: (a + b) * HH, front: side > 0 });
+            }
+            return spots;
+        }
+
+        function drawLamp(g) {
+            g.fillStyle(0x1F3D26, 0.18); g.fillEllipse(2, 0.5, 6, 2.5);   // shadow
+            g.lineStyle(1.6, 0x6B7280, 1); g.lineBetween(0, 0, 0, -17);    // post
+            g.fillStyle(0x5A6070, 1); g.fillRect(-2.5, -20, 5, 2);         // cap
+            g.fillStyle(WIN_LIT, 1); g.fillCircle(0, -16.5, 2.2);          // bulb (glows at night)
+            if (LIGHT.glow > 0) {                                          // halo
+                g.glowFill(LAMP_GLOW, 0.1 * LIGHT.glow); g.fillCircle(0, -16.5, 11);
+                g.glowFill(LAMP_GLOW, 0.2 * LIGHT.glow); g.fillCircle(0, -16.5, 6);
+            }
+        }
+
+        /* =========================================================
            BUILDINGS
            ========================================================= */
         function drawHouse(g, v = 0) {
@@ -2333,7 +2455,9 @@
             create() {
                 city = this;
                 this.cam = this.cameras.main;
-                this.cam.setBackgroundColor("#8ED1E6");
+                updateLight();
+                this.cam.setBackgroundColor(tintColor(0x8ED1E6));
+                this.lightCheckAt = 0;
 
                 this.waterG = this.add.graphics().setDepth(-20);
                 this.shadowG = this.add.graphics().setDepth(-10);
@@ -2424,6 +2548,15 @@
                     if (kind) drawRoadTile(g, iso(dr, dc), dr, dc, kind);
                 }
 
+                // pools of lamp light on the street at night
+                if (LIGHT.glow > 0) {
+                    for (const l of lampSpots(state)) {
+                        const c = iso(l.dr, l.dc), x = c.x + l.x * 0.6, y = c.y + l.y * 0.6;
+                        g.glowFill(LAMP_GLOW, 0.1 * LIGHT.glow); g.fillEllipse(x, y, 62, 31);
+                        g.glowFill(LAMP_GLOW, 0.12 * LIGHT.glow); g.fillEllipse(x, y, 34, 17);
+                    }
+                }
+
                 // soft shadow of the island on the water
                 const s = 2 * k + 1;
                 this.shadowG.clear();
@@ -2454,9 +2587,13 @@
                 const siteKey = site ? keyOf(site.dr, site.dc) : null;
 
                 // town hall
+                // Every object remembers how to draw itself (o.paint), so the day/night
+                // cycle can repaint it in new colours without rebuilding the city.
                 const hall = this.add.graphics();
                 const lvl = hallLevel();
-                drawTownHall(hall, lvl);
+                hall.lightSeed = 999;
+                hall.paint = g => drawTownHall(g, lvl);
+                hall.paint(hall);
                 this.place(hall, 0, 0);
                 this.objs.push(hall);
                 this.hits.push({ dr: 0, dc: 0, hw: 40, h: 70 + lvl * 10, kind: "hall" });
@@ -2471,7 +2608,9 @@
                         if (b) {
                             if (b.dr !== dr || b.dc !== dc) continue; // another tile of a 2x2 building
                             const g = this.add.graphics();
-                            drawBuilding(g, b);
+                            g.lightSeed = b.id;
+                            g.paint = gg => drawBuilding(gg, b);
+                            g.paint(g);
                             const c = centerOf(b);
                             this.place(g, c.dr, c.dc);
                             this.objs.push(g);
@@ -2482,10 +2621,25 @@
                             }
                         } else if (!roadAt(state, dr, dc)) {
                             const g = this.add.graphics();
-                            if (drawDecor(g, dr, dc)) { this.place(g, dr, dc); this.objs.push(g); }
+                            if (drawDecor(g, dr, dc)) {
+                                g.paint = gg => drawDecor(gg, dr, dc);
+                                this.place(g, dr, dc);
+                                this.objs.push(g);
+                            }
                             else g.destroy();
                         }
                     }
+                }
+
+                // street lamps (back-side lamps sit behind people on the street, front-side ones in front)
+                for (const l of lampSpots(state)) {
+                    const g = this.add.graphics();
+                    g.paint = drawLamp;
+                    g.paint(g);
+                    const c = iso(l.dr, l.dc);
+                    g.setPosition(c.x + l.x, c.y + l.y);
+                    g.setDepth(this.depthFor(l.dr, l.dc) + (l.front ? 4 : 1));
+                    this.objs.push(g);
                 }
 
                 if (site) {
@@ -2567,9 +2721,12 @@
                 this.clouds = [];
                 for (let i = 0; i < 4; i++) {
                     const g = this.add.graphics().setDepth(8000).setAlpha(0.85);
-                    g.fillStyle(0xFFFFFF, 1);
-                    g.fillCircle(0, 0, 18); g.fillCircle(20, -6, 22); g.fillCircle(42, 0, 16);
-                    g.fillRect(0, 0, 42, 14);
+                    g.paint = gg => {
+                        gg.fillStyle(0xFFFFFF, 1);
+                        gg.fillCircle(0, 0, 18); gg.fillCircle(20, -6, 22); gg.fillCircle(42, 0, 16);
+                        gg.fillRect(0, 0, 42, 14);
+                    };
+                    g.paint(g);
                     this.clouds.push({ g, x: (Math.random() - 0.5) * 900, yf: 0.6 + Math.random() * 0.9, sp: 4 + Math.random() * 6 });
                 }
             }
@@ -2592,7 +2749,8 @@
                         side: isCar ? 1 : (Math.random() < 0.5 ? 1 : -1), // which side of the street to walk on
                         color: pick(CAR_COLORS), phase: Math.random() * 6.28, alongDc: null
                     };
-                    if (!isCar) drawPedestrian(m.g, pick(SHIRTS), pick(SKINS));
+                    if (isCar) m.g.noGlow = true;   // windscreens are not house lights
+                    else { m.shirt = pick(SHIRTS); m.skin = pick(SKINS); drawPedestrian(m.g, m.shirt, m.skin); }
                     this.movers.push(m);
                 }
                 for (const m of list.slice(n)) {  // too many: remove the extras
@@ -2771,7 +2929,27 @@
                 }
             }
 
+            /* ----- day and night ----- */
+            // Repaint everything in the colours for the current time of day.
+            // Called only when the lighting has moved a step, not every frame.
+            applyLight() {
+                this.cam.setBackgroundColor(tintColor(0x8ED1E6));
+                this.drawGround();
+                for (const o of this.objs) if (o.paint) { o.clear(); o.paint(o); }
+                for (const c of this.clouds) { c.g.clear(); c.g.paint(c.g); }
+                for (const m of this.movers) {
+                    if (m.isCar) m.alongDc = null;                  // redrawn on the next frame
+                    else drawPedestrian(m.g, m.shirt, m.skin);
+                }
+            }
+
             update(time, delta) {
+                // check the clock every few seconds (more often when testing with ?daycycle)
+                if (time >= this.lightCheckAt) {
+                    this.lightCheckAt = time + (LIGHT_DEBUG.cycle ? 100 : 5000);
+                    if (updateLight()) this.applyLight();
+                }
+
                 const s = 2 * this.k + 1;
                 const g = this.waterG;
                 g.clear();
