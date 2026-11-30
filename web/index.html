@@ -2029,27 +2029,60 @@
             poly(g, 0xD9CFBB, [P(0, -17), P(34, 0), P(0, 17), P(-34, 0)]);   // paving around the court
             fence(g, 34, 6, true);
             const court = [0xF2B880, 0x8FC3E8, 0xB7A6E0][v % 3];
-            // cp(a, b): a point on the court; a and b go from -0.5 to 0.5
+
+            // cp(a, b): a point on the court. a runs along the length, b across the width.
             const cp = (a, b) => P((b - a) * 28, (a + b) * 14);
-            poly(g, court, [cp(-0.5, -0.5), cp(-0.5, 0.5), cp(0.5, 0.5), cp(0.5, -0.5)]);
-            // the painted "keys" under each hoop
+            const up = (p, z) => P(p.x, p.y - z);                       // lift a point z pixels
+            const W = 0.32;                                              // half the court's width
+            // points around a circle (or part of one) on the court
+            const arc = (ca, cb, r, from, to) => {
+                const pts = [];
+                for (let t = from; t <= to; t += 15) {
+                    const rad = t * Math.PI / 180;
+                    pts.push(cp(ca + r * Math.cos(rad), cb + r * Math.sin(rad)));
+                }
+                return pts;
+            };
+
+            // floor and painted keys
+            poly(g, court, [cp(-0.5, -W), cp(-0.5, W), cp(0.5, W), cp(0.5, -W)]);
             for (const end of [-1, 1]) {
-                poly(g, shade(court, 0.86), [cp(end * 0.5, -0.15), cp(end * 0.5, 0.15), cp(end * 0.3, 0.15), cp(end * 0.3, -0.15)]);
+                poly(g, shade(court, 0.85), [cp(end * 0.5, -0.09), cp(end * 0.5, 0.09), cp(end * 0.28, 0.09), cp(end * 0.28, -0.09)]);
             }
-            g.lineStyle(1.2, 0xFFFFFF, 0.9);
-            g.strokePoints([cp(-0.5, -0.5), cp(-0.5, 0.5), cp(0.5, 0.5), cp(0.5, -0.5)], true);
-            const m1 = cp(0, -0.5), m2 = cp(0, 0.5);
-            g.lineBetween(m1.x, m1.y, m2.x, m2.y);
-            g.strokeEllipse(0, 0, 14, 7);
+
+            // white lines
+            g.lineStyle(1, 0xFFFFFF, 0.9);
+            g.strokePoints([cp(-0.5, -W), cp(-0.5, W), cp(0.5, W), cp(0.5, -W)], true);   // outline
+            g.strokePoints([cp(0, -W), cp(0, W)]);                                          // half-court line
+            g.strokePoints(arc(0, 0, 0.08, 0, 360), true);                                 // centre circle
+            for (const end of [-1, 1]) {
+                const from = end > 0 ? 90 : -90;                                           // arcs face the middle
+                g.strokePoints([cp(end * 0.5, 0.22), ...arc(end * 0.44, 0, 0.22, from, from + 180), cp(end * 0.5, -0.22)]); // 3-point line
+                g.strokePoints(arc(end * 0.28, 0, 0.09, from, from + 180));                // free-throw circle
+            }
 
             // hoops: back one first, front one last
             for (const end of [-1, 1]) {
-                const base = cp(end * 0.5, 0);
-                g.lineStyle(2, 0x6B7280, 1);
-                g.lineBetween(base.x, base.y, base.x, base.y - 22);
-                g.fillStyle(0xFFFFFF, 1); g.fillRect(base.x - 5, base.y - 28, 10, 7);   // backboard
-                g.lineStyle(1, 0xC9C2B4, 1); g.strokeRect(base.x - 5, base.y - 28, 10, 7);
-                g.lineStyle(1.5, 0xE0603A, 1); g.strokeEllipse(base.x - end * 3, base.y - 20, 6, 3); // rim
+                const pole = cp(end * 0.58, 0);
+                const board = [up(cp(end * 0.47, -0.08), 10), up(cp(end * 0.47, 0.08), 10),
+                up(cp(end * 0.47, 0.08), 17), up(cp(end * 0.47, -0.08), 17)];
+                const drawPole = () => {
+                    g.lineStyle(2, 0x6B7280, 1);
+                    g.lineBetween(pole.x, pole.y, pole.x, pole.y - 15);               // pole
+                    const b = up(cp(end * 0.47, 0), 14);
+                    g.lineBetween(pole.x, pole.y - 15, b.x, b.y);                     // arm to the backboard
+                };
+                const drawBoard = () => {
+                    poly(g, end < 0 ? 0xFFFFFF : 0xD5DAE0, board);                    // front is white, back is grey
+                    g.lineStyle(1, 0x9AA3AD, 1); g.strokePoints(board, true);
+                };
+                const drawRim = () => {
+                    g.lineStyle(1.5, 0xE0603A, 1);
+                    g.strokePoints(arc(end * 0.41, 0, 0.05, 0, 360).map(p => up(p, 10)), true);
+                };
+                // draw whatever is farthest from the viewer first
+                if (end < 0) { drawPole(); drawBoard(); drawRim(); }   // far hoop: we see the front of the board
+                else { drawRim(); drawBoard(); drawPole(); }            // near hoop: we see the back of the board
             }
             fence(g, 34, 6, false);
         }
