@@ -3037,35 +3037,178 @@
             g.fillStyle(0x5B8DD6, 1); g.fillRect(-37, 0, 3, 2);   // siren light
         }
 
+        /* ----- the Town Hall: it gains something at every level -----
+           Lv 1 small hall · 2 clock · 3 columned portico · 4 flags out front · 5 fountain ·
+           6 clock tower · 7 bigger hall with banners · 8 dome · 9 lanterns, gold trim, rooftop
+           flags · 10 golden dome (sparkles by day, fireworks at night). */
+        const HALL_UPGRADES = {
+            2: "🕰️ a clock", 3: "🏛️ a grand columned entrance", 4: "🚩 flags out front", 5: "⛲ a fountain",
+            6: "🔔 a clock tower", 7: "🏢 a bigger hall with banners", 8: "🌐 a grand dome",
+            9: "🏮 lanterns and rooftop flags", 10: "✨ a golden dome and fireworks"
+        };
+        const HALL_FOUNTAIN = { x: -28.8, y: 14.4 };   // on the island, in front of the door (grid 0.6, 0)
+
+        function hallSize(L) {
+            return { hw: [26, 28, 30, 30, 32, 32, 34, 34, 34, 34][L - 1], h: 26 + L * 7 };
+        }
+
+        function drawClock(g, x, y, r) {
+            g.fillStyle(0xFFFFFF, 1); g.fillCircle(x, y, r);
+            g.lineStyle(1, 0x34394A, 1);
+            g.lineBetween(x, y, x, y - r * 0.7);
+            g.lineBetween(x, y, x + r * 0.5, y);
+        }
+
+        function drawFlag(g, x, y, pole, color) {
+            g.lineStyle(1.5, 0x6B7280, 1); g.lineBetween(x, y, x, y - pole);
+            poly(g, color, [P(x, y - pole), P(x + 13, y - pole + 4), P(x, y - pole + 8)]);
+        }
+
+        // Draws the hall and returns how tall it is (for tapping it)
         function drawTownHall(g, level) {
-            const h = 30 + level * 8;
-            const roof = HALL_ROOFS[level - 1];
-            groundShadow(g, 40, 0.15);
-            box(g, 0, 2, 40, 4, 0xE4DCCB, 0xD3C9B4, 0xC2B79F);         // steps
-            box(g, 0, 0, 34, h, 0xF4EBDD, 0xF4EBDD, 0xDCCDB6);
+            const L = level, { hw, h } = hallSize(L);
+            const roof = HALL_ROOFS[L - 1], stone = 0xF4EBDD, stoneR = 0xDCCDB6;
+            const gold = 0xD4AF37, goldD = 0xB8962E;
+            const sw = hw + (L >= 3 ? 8 : 5);          // steps
+            groundShadow(g, sw, 0.15);
+            if (L >= 7) box(g, 0, 4, sw + 4, 2, 0xE4DCCB, 0xD3C9B4, 0xC2B79F);
+            box(g, 0, 2, sw, 4, 0xE4DCCB, 0xD3C9B4, 0xC2B79F);
+            box(g, 0, 0, hw, h, stone, stone, stoneR);
 
-            for (let i = 0; i < 4; i++) faceL(g, 0, 0, 34, 0.06 + i * 0.25, 0, 3, h - 6, 0xFFFFFF); // columns
-            faceL(g, 0, 0, 34, 0.42, 0, 9, 16, DOOR);
-            const rows = Math.floor((h - 10) / 14);
-            for (let r = 0; r < rows; r++)
-                for (const t of [0.15, 0.45, 0.75])
-                    faceR(g, 0, 0, 34, t, 8 + r * 14, 6, 8, WIN_R);
+            // cornice (gold from Lv 9)
+            faceL(g, 0, 0, hw, 0, h - 4, hw, 3, L >= 9 ? gold : shade(stone, 0.9));
+            faceR(g, 0, 0, hw, 0, h - 4, hw, 3, L >= 9 ? goldD : shade(stoneR, 0.93));
 
-            const rh = 30 + level * 2;
-            pyramid(g, 0, -h, 38, rh, roof, shade(roof, 0.75));
+            // windows: rows on the right side, and on the front above the entrance
+            const rows = Math.floor((h - 12) / 13);
+            for (let r = 0; r < rows; r++) for (const t of [0.15, 0.45, 0.75]) faceR(g, 0, 0, hw, t, 8 + r * 13, 6, 8, WIN_R);
+            const entH = L >= 3 ? Math.min(h - 12, 20 + L * 1.5) : 16;     // height of the entrance
+            for (let r = 0; 8 + r * 13 < h - 14; r++) {
+                const z = 8 + r * 13;
+                for (const t of [0.08, 0.8]) faceL(g, 0, 0, hw, t, z, 5, 8, WIN);
+                if (z > entH + 6) for (const t of [0.32, 0.56]) faceL(g, 0, 0, hw, t, z, 5, 8, WIN);
+            }
 
-            // clock
-            const cx = -17, cy = 8.5 - (h - 10);
-            g.fillStyle(0xFFFFFF, 1); g.fillCircle(cx, cy, 5);
-            g.lineStyle(1.2, 0x34394A, 1);
-            g.lineBetween(cx, cy, cx, cy - 3.5);
-            g.lineBetween(cx, cy, cx + 2.5, cy);
+            // hanging banners between the side windows (Lv 7+)
+            if (L >= 7) for (const t of [0.36, 0.66]) {
+                faceR(g, 0, 0, hw, t, 10, 3, h - 22, roof);
+                faceR(g, 0, 0, hw, t, h - 13, 3, 2, gold);
+            }
 
-            // flag
-            const top = -h - rh;
-            g.lineStyle(1.5, 0x6B7280, 1);
-            g.lineBetween(0, top, 0, top - 22);
-            poly(g, 0xF2C14E, [P(0, top - 22), P(14, top - 18), P(0, top - 14)]);
+            // the entrance: a door with columns; from Lv 3 a tall portico with a triangular pediment
+            const fx = t => -hw + t * hw, fy = (t, z) => t * hw / 2 - z;     // a point on the front wall
+            if (L >= 3) {
+                for (const t of [0.24, 0.36, 0.6, 0.72]) faceL(g, 0, 0, hw, t, 0, 2.5, entH, 0xFFFFFF);
+                faceL(g, 0, 0, hw, 0.42, 0, 8, 15, DOOR);
+                poly(g, 0xFFFFFF, [P(fx(0.2), fy(0.2, entH)), P(fx(0.78), fy(0.78, entH)), P(fx(0.49), fy(0.49, entH + 9))]);
+                poly(g, shade(stone, 0.93), [P(fx(0.26), fy(0.26, entH + 1.5)), P(fx(0.72), fy(0.72, entH + 1.5)), P(fx(0.49), fy(0.49, entH + 7))]);
+            } else {
+                for (const t of L === 1 ? [0.28, 0.66] : [0.24, 0.45, 0.66]) faceL(g, 0, 0, hw, t, 0, 2.5, 16, 0xFFFFFF);
+                faceL(g, 0, 0, hw, 0.36, 0, 7, 14, DOOR);
+            }
+
+            // the roof: pointed (Lv 1-7, with a clock tower from Lv 6) or a dome (Lv 8+)
+            let top;
+            if (L < 8) {
+                const rh = 22 + L * 2;
+                pyramid(g, 0, -h, hw + 4, rh, roof, shade(roof, 0.75));
+                if (L >= 2 && L < 6) drawClock(g, fx(0.5), fy(0.5, h - 9), 4.5);      // clock on the front
+                if (L >= 6) {
+                    // clock tower rising out of the roof, with a spire
+                    const ty = -h - rh * 0.45, th = 26;
+                    box(g, 0, ty, 9, th, stone, stone, stoneR);
+                    drawClock(g, -4.5, ty + 2.25 - th + 10, 3.5);                 // one clock, on the front
+                    pyramid(g, 0, ty - th, 11, 18, roof, shade(roof, 0.75));
+                    top = ty - th - 18;
+                } else top = -h - rh;
+                drawFlag(g, 0, top, 20, 0xF2C14E);
+                top -= 20;
+            } else {
+                // drum, dome (gold at Lv 10) with ribs, and a little lantern on top
+                const R = hw * 0.75, dt = -h - 9, dome = L >= 10 ? 0xE8B83F : roof;
+                box(g, 0, -h, R * 0.88, 9, stone, stone, stoneR);
+                drawClock(g, -R * 0.46, -h - 4.5 + R * 0.23 - 1, 3);
+                const pts = [];
+                for (let i = 0; i <= 16; i++) { const a = i / 16 * Math.PI; pts.push(P(R * Math.cos(a), dt - R * 0.95 * Math.sin(a))); }
+                for (let i = 16; i >= 0; i--) { const a = i / 16 * Math.PI; pts.push(P(R * Math.cos(a), dt + R * 0.5 * Math.sin(a))); }
+                poly(g, dome, pts);
+                const shadeR = [];                         // the right half is in shadow
+                for (let i = 8; i >= 0; i--) { const a = i / 16 * Math.PI; shadeR.push(P(R * Math.cos(a), dt - R * 0.95 * Math.sin(a))); }
+                for (let i = 1; i <= 8; i++) { const a = i / 16 * Math.PI; shadeR.push(P(R * Math.cos(a), dt + R * 0.5 * Math.sin(a))); }
+                poly(g, shade(dome, 0.8), shadeR);
+                g.lineStyle(1, shade(dome, 0.7), 0.8);
+                for (const k of [-0.55, 0.55]) {
+                    const x = R * k;
+                    g.lineBetween(x, dt + R * 0.5 * Math.sqrt(1 - k * k), 0, dt - R * 0.95);
+                }
+                const lt = dt - R * 0.95;
+                box(g, 0, lt + 2, 3.5, 7, stone, stone, stoneR);
+                pyramid(g, 0, lt - 5, 4.5, 8, dome, shade(dome, 0.8));
+                top = lt - 13;
+                drawFlag(g, 0, top, 16, L >= 10 ? 0xFFFFFF : 0xF2C14E);
+                top -= 16;
+            }
+
+            // rooftop corner pennants (Lv 9+)
+            if (L >= 9) for (const [x, y] of [[-hw, -h], [hw, -h], [0, -h + hw / 2]]) {
+                g.lineStyle(1, 0x6B7280, 1); g.lineBetween(x, y, x, y - 10);
+                poly(g, roof, [P(x, y - 10), P(x + 7, y - 8), P(x, y - 6)]);
+            }
+
+            // fountain on the island in front of the door (Lv 5+; its water is animated)
+            if (L >= 5) {
+                const { x, y } = HALL_FOUNTAIN;
+                g.fillStyle(0xC9C2B4, 1); g.fillEllipse(x, y + 1, 19, 9.5);
+                g.fillStyle(0xDDD6C8, 1); g.fillEllipse(x, y, 18, 9);
+                g.fillStyle(0x8FCFE6, 1); g.fillEllipse(x, y - 0.5, 14, 6.5);
+                box(g, x, y - 1, 2, 7, 0xE9E4DA, 0xD8D2C6, 0xC4BDAF);
+                box(g, x, y - 8, 4, 1.5, 0x8FCFE6, 0xD8D2C6, 0xC4BDAF);
+            }
+
+            // lanterns either side of the entrance (Lv 9+) and flagpoles out front (Lv 4+)
+            if (L >= 9) { drawLamp(g, fx(0.16) - 4, fy(0.16, 0) + 7); drawLamp(g, fx(0.84) - 4, fy(0.84, 0) + 7); }
+            if (L >= 4) {
+                drawFlag(g, -sw - 2, 3, 34, roof);
+                drawFlag(g, sw + 2, 3, 34, 0xF2C14E);
+            }
+            return -top;
+        }
+
+        // Moving parts of the Town Hall: fountain water (Lv 5+), sparkles on the golden dome by day
+        // and fireworks at night (Lv 10)
+        function drawHallAnim(g, t, level) {
+            g.clear();
+            if (level >= 5) drawFountainWater(g, t, HALL_FOUNTAIN.x, HALL_FOUNTAIN.y + 2, 0.5);   // (clears g itself)
+            if (level < 10) return;
+            const { h } = hallSize(level);
+            if (LIGHT.glow < 0.5) {
+                for (let i = 0; i < 4; i++) {
+                    const k = (t / 1300 + i / 4) % 1, a = Math.sin(k * Math.PI);
+                    const x = Math.sin(i * 2.3) * 16, y = -h - 18 + Math.cos(i * 1.7) * 8, r = 1 + a * 3;
+                    g.lineStyle(1, 0xFFF6CF, a);
+                    g.lineBetween(x - r, y, x + r, y); g.lineBetween(x, y - r, x, y + r);
+                }
+                return;
+            }
+            // night: the golden dome is floodlit, and fireworks burst over the town
+            const R = hallSize(level).hw * 0.75;
+            g.glowFill(0xFFE29A, 0.3 * LIGHT.glow); g.fillEllipse(0, -h - 9 - R * 0.35, R * 2.1, R * 1.5);
+            const FIRE = [0xFF6B6B, 0xFFD66E, 0x7FD1FF, 0xB99AE8, 0x8FE3A0];
+            for (let j = 0; j < 2; j++) {
+                const T = t / 2600 + j * 0.5, k = Math.floor(T), p = T - k;
+                const cx = (hash(k, j + 1) - 0.5) * 170, cy = -h - 45 - hash(k, j + 7) * 35;
+                const col = FIRE[Math.floor(hash(k, j + 3) * FIRE.length)];
+                if (p < 0.15) {                           // the rocket going up
+                    g.glowFill(0xFFF3C4, 1); g.fillRect(cx - 0.75, cy + 60 * (1 - p / 0.15), 1.5, 4);
+                    continue;
+                }
+                const q = (p - 0.15) / 0.85, r = 32 * Math.pow(q, 0.5);
+                g.glowFill(col, 1 - q);
+                for (let i = 0; i < 16; i++) {
+                    const a = i / 16 * Math.PI * 2;
+                    g.fillRect(cx + Math.cos(a) * r - 1.25, cy + Math.sin(a) * r + 10 * q * q - 1.25, 2.5, 2.5);
+                }
+            }
         }
 
         function drawBuilding(g, b) {
@@ -3574,11 +3717,28 @@
                 const hall = this.add.graphics();
                 const lvl = hallLevel();
                 hall.lightSeed = 999;
-                hall.paint = g => drawTownHall(g, lvl);
+                let hallH = 100;
+                hall.paint = g => { hallH = drawTownHall(g, lvl); };
                 hall.paint(hall);
                 this.place(hall, 0, 0);
                 this.objs.push(hall);
-                this.hits.push({ dr: 0, dc: 0, hw: 40, h: 70 + lvl * 10, kind: "hall" });
+                this.hits.push({ dr: 0, dc: 0, hw: 44, h: hallH, kind: "hall" });
+                const hallLayers = [hall];
+                if (lvl >= 5) {          // fountain water / sparkles / fireworks
+                    const w = this.add.graphics();
+                    w.noSeason = true;
+                    w.setPosition(hall.x, hall.y).setDepth(hall.depth + 0.5);
+                    this.objs.push(w);
+                    this.anims.push({ g: w, draw: (gg, t) => drawHallAnim(gg, t, lvl), margin: 160 });
+                    hallLayers.push(w);
+                }
+                // the Town Hall just levelled up: it rises again, with confetti
+                if (this.hallLvl && lvl > this.hallLvl) {
+                    hallLayers.forEach(o => o.setScale(1, 0.2));
+                    this.tweens.add({ targets: hallLayers, scaleY: 1, duration: 1400, ease: "Back.easeOut" });
+                    [0, 300, 600].forEach(d => this.time.delayedCall(d, () => this.celebrate(0, 0, [0xF2C14E, 0xFFFFFF, HALL_ROOFS[lvl - 1], 0x5DAF6F])));
+                }
+                this.hallLvl = lvl;
 
                 const k = this.k;
                 for (let dr = -k; dr <= k; dr++) {
@@ -4345,6 +4505,7 @@
                 const lvl = hallLevel(), hours = computeStats().lifetime / 60;
                 add("b", `🏛 Town Hall · Level ${lvl}`);
                 add("span", lvl < MAX_HALL ? `${(lvl * 10 - hours).toFixed(1)}h of focus to next upgrade` : "Fully upgraded!");
+                if (lvl < MAX_HALL) add("span", `Next at Lv ${lvl + 1}: ${HALL_UPGRADES[lvl + 1]}`);
                 add("span", `${hours.toFixed(1)} lifetime hours`);
             } else if (h.kind === "site" && !state.active) {
                 add("b", "🏗 Ready to build!");
