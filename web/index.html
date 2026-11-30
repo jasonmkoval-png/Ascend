@@ -1826,6 +1826,12 @@
         //   group: { u, v, items: [{ kind: "lamp" | "tree" | "bench", u, v }] }  (u, v = grid position)
         function streetItems(s) {
             const groups = [];
+            const stops = new Map(busStops(s).map(st => [st.key, st]));
+            for (const st of stops.values()) {
+                const off = 0.4 * st.side;
+                const item = { kind: "busstop", key: st.key, alongDc: st.alongDc, u: st.dr + (st.alongDc ? off : 0), v: st.dc + (st.alongDc ? 0 : off) };
+                groups.push({ ...item, items: [item] });
+            }
             for (const k in s.roads) {
                 if (s.roads[k] !== "road") continue;
                 const [dr, dc] = k.split(",").map(Number);
@@ -1839,7 +1845,7 @@
                 for (const side of [-1, 1]) {
                     const at = (off, along) => alongDc ? { u: dr + side * off, v: dc + along } : { u: dr + along, v: dc + side * off };
                     const items = [];
-                    if (avenue) items.push({ kind: "tree", ...at(0.43, -0.18) });
+                    if (avenue && !(stops.has(k) && stops.get(k).side === side)) items.push({ kind: "tree", ...at(0.43, -0.18) });
                     if (side === lampSide) items.push({ kind: "lamp", ...at(0.42, avenue ? 0.22 : 0) });
                     if (items.length) groups.push({ ...items[0], items });
                 }
@@ -1877,6 +1883,7 @@
                 const x = (it.v - grp.v - (it.u - grp.u)) * HW, y = (it.u - grp.u + it.v - grp.v) * HH;
                 if (it.kind === "tree") drawStreetTree(g, x, y, (hash(it.u * 3, it.v * 5) > 0.5) ? 0x5FA35A : 0x6DB462);
                 else if (it.kind === "bench") drawBench(g, x, y);
+                else if (it.kind === "busstop") drawBusStop(g, x, y, it.alongDc, STOP_WAITING.get(it.key) !== false);
                 else drawLamp(g, x, y);
             }
         }
@@ -2337,7 +2344,7 @@
             for (const [x, y] of [[-84, -H], [0, -H - 42], [84, -H]]) {
                 g.lineStyle(2, 0x6B7280, 1);
                 g.lineBetween(x, y, x, y - 44);
-                g.fillStyle(0xFFF3C4, 1); g.fillRect(x - 5, y - 49, 10, 5);
+                g.fillStyle(WIN_LIT, 1); g.fillRect(x - 5, y - 49, 10, 5);   // lamps (light up at night)
             }
         }
 
@@ -2609,13 +2616,22 @@
            Everyone moves one tile at a time, from tile to tile along the
            road network, and picks a new direction each time they arrive.
            ========================================================= */
-        function pedestrianCount(level) { return level <= 1 ? 1 : 5 * (level - 1); }   // 1, 5, 10, 15, ...
-        function carCount(level) { return level < 3 ? 0 : 1 + 5 * (level - 3); }       // 0, 0, 1, 6, 11, ...
+        // More people and cars as the city grows: a base amount from the Town Hall level, plus
+        // extra for every few buildings. Capped so phones stay smooth.
+        function pedestrianCount(level, nb = 0) {
+            return Math.min(70, (level <= 1 ? 1 : 5 * (level - 1)) + Math.floor(nb / 4));   // 1, 5, 10, 15, ... + buildings/4
+        }
+        function carCount(level, nb = 0) {
+            return level < 3 ? 0 : Math.min(40, 1 + 5 * (level - 3) + Math.floor(nb / 12));  // 0, 0, 1, 6, 11, ... + buildings/12
+        }
+        function busCount(level) { return level < 3 ? 0 : level < 6 ? 1 : 2; }
+        function dogCount(level, walkers) { return level < 2 ? 0 : Math.max(1, Math.round(walkers / 6)); }
 
         const PED_SPEED = 0.4;     // tiles per second
         const CAR_SPEED = 1.1;
         const CAR_MAX_WAIT = 3;    // seconds a stuck car waits before it respawns somewhere else
         const ROUND_MAX_CARS = 5;  // at most this many cars on the roundabout at once (it has 8 tiles)
+        const BUS_STOP_TIME = 2;   // seconds a bus waits at a stop
         const SHIRTS = [0xE07A5F, 0x5B8DD6, 0x6FAF73, 0xC46BAE, 0xE0A24A, 0x3FA7B5, 0xF2C14E];
         const SKINS = [0xF1C7A5, 0xD9A27E, 0xA8714F, 0x7A4E34, 0xF6D8C0];
         const CAR_COLORS = [0xE07A5F, 0x5B8DD6, 0xF2C14E, 0x6FAF73, 0xFFFFFF, 0xC46BAE];
@@ -2646,7 +2662,7 @@
 
         // Cars are little boxes. alongDc = driving along the dc direction (otherwise along dr).
         // Only redrawn when the car turns onto the other axis.
-        function drawCar(g, alongDc, color) {
+        function drawCar(g, alongDc, color, bus = false) {
             g.clear();
             const lp = (a, b, z) => P((b - a) * HW, (a + b) * HH - z);
             const prism = (a0, a1, b0, b1, z0, z1, top, left, right) => {
@@ -2654,6 +2670,16 @@
                 poly(g, right, [lp(a0, b1, z0), lp(a1, b1, z0), lp(a1, b1, z1), lp(a0, b1, z1)]);
                 poly(g, top, [lp(a0, b0, z1), lp(a0, b1, z1), lp(a1, b1, z1), lp(a1, b0, z1)]);
             };
+            if (bus) {
+                // a long, tall box with a band of windows along both visible sides and a white roof
+                const [la, lb] = alongDc ? [0.09, 0.27] : [0.27, 0.09];
+                poly(g, 0x1F3D26, [lp(-la, -lb, 0), lp(-la, lb, 0), lp(la, lb, 0), lp(la, -lb, 0)], 0.2);
+                prism(-la, la, -lb, lb, 1.5, 12, 0xF4F1EA, shade(color, 0.9), shade(color, 0.75));
+                const d = 0.03;
+                poly(g, WIN, [lp(la, -lb + d, 6.5), lp(la, lb - d, 6.5), lp(la, lb - d, 10), lp(la, -lb + d, 10)]);
+                poly(g, WIN_R, [lp(-la + d, lb, 6.5), lp(la - d, lb, 6.5), lp(la - d, lb, 10), lp(-la + d, lb, 10)]);
+                return;
+            }
             const L = 0.16, W = 0.08;                       // half length / half width, in tiles
             const [la, lb] = alongDc ? [W, L] : [L, W];
             poly(g, 0x1F3D26, [lp(-la, -lb, 0), lp(-la, lb, 0), lp(la, lb, 0), lp(la, -lb, 0)], 0.2);
@@ -2661,6 +2687,164 @@
             const [ca, cb] = alongDc ? [W * 0.85, L * 0.55] : [L * 0.55, W * 0.85];
             prism(-ca, ca, -cb, cb, 6, 9.5, shade(color, 1.1), WIN, WIN_R);                      // cabin
         }
+
+        /* =========================================================
+           STREET LIFE: people, dogs, birds, the bus, and people using buildings.
+           Everything here is redrawn every frame, but only while it is on screen.
+           ========================================================= */
+        const KID_SHIRTS = [0xF28CA0, 0xFFE07A, 0x8FC3E8, 0xB99AE8, 0x7CC46A, 0xF2B880];
+        const DOG_COLORS = [0x8A5A3C, 0xF2E3C6, 0x4A4F63, 0xC98B5C, 0xFFFFFF];
+        const CROWD = [0xE07A5F, 0x5B8DD6, 0xF2C14E, 0xFFFFFF, 0x6FAF73, 0xC46BAE];
+
+        // A person standing at (x, y) (their feet). s = size, jump = how high off the ground.
+        function drawPerson(g, x, y, shirt, skin, s = 1, jump = 0) {
+            g.fillStyle(0x1F3D26, 0.2); g.fillRect(x - 2.5 * s, y - 0.8 * s, 5 * s, 1.6 * s);   // shadow stays on the ground
+            y -= jump;
+            g.fillStyle(0x4A4F63, 1); g.fillRect(x - 1.6 * s, y - 4 * s, 1.3 * s, 4 * s); g.fillRect(x + 0.3 * s, y - 4 * s, 1.3 * s, 4 * s);
+            g.fillStyle(shirt, 1); g.fillRect(x - 2.2 * s, y - 8.5 * s, 4.4 * s, 4.5 * s);
+            g.fillStyle(skin, 1); g.fillCircle(x, y - 10.3 * s, 1.9 * s);
+        }
+
+        // A dog at (0, 0), facing right (dir = 1) or left (dir = -1), on a leash to the hand at (hx, hy)
+        function drawDog(g, color, dir, hx, hy, step) {
+            g.clear();
+            g.fillStyle(0x1F3D26, 0.2); g.fillRect(-3.5, -0.7, 7, 1.4);
+            g.fillStyle(shade(color, 0.8), 1);
+            const lift = step ? 0.8 : 0;                                       // trotting legs
+            g.fillRect(-2.5, -2.2, 1, 2.2 - lift); g.fillRect(1.5, -2.2, 1, 2.2 - (1 - lift));
+            g.fillStyle(color, 1);
+            g.fillRect(-3, -4.5, 6, 2.6);                                      // body
+            g.fillRect(dir > 0 ? 2 : -5, -6.5, 3, 3);                          // head
+            g.fillStyle(shade(color, 0.7), 1); g.fillRect(dir > 0 ? 2.2 : -3.2, -6.5, 1, 1.8); // ear
+            g.lineStyle(1, color, 1); g.lineBetween(dir > 0 ? -3 : 3, -4, dir > 0 ? -5 : 5, -6); // tail
+            g.lineStyle(0.8, 0xC0392B, 0.9); g.lineBetween(dir > 0 ? 3 : -3, -5, hx, hy);  // leash
+        }
+
+        function drawBusStop(g, x, y, alongDc, waiting) {
+            const ax = alongDc ? 0.89 : -0.89, ay = 0.45;    // the street's direction on screen
+            box(g, x, y, 6, 11, 0x5B8DD6, 0xCFE3EC, 0xB8D3DF);                // shelter: glass walls, blue roof
+            g.lineStyle(1.4, 0x6B7280, 1); g.lineBetween(x + ax * 11, y + ay * 11, x + ax * 11, y + ay * 11 - 16);
+            g.fillStyle(0x5B8DD6, 1); g.fillCircle(x + ax * 11, y + ay * 11 - 17, 3);   // bus sign
+            g.fillStyle(0xFFFFFF, 1); g.fillRect(x + ax * 11 - 1.5, y + ay * 11 - 18, 3, 2);
+            if (waiting) drawPerson(g, x - ax * 9, y - ay * 9 + 3, 0x6FAF73, 0xD9A27E, 0.95);
+        }
+
+        // Basketball: two against two, dribbling up the court and shooting at a hoop
+        function drawBasketballPlay(g, t, seed) {
+            g.clear();
+            const cp = (a, b) => P((b - a) * 28, (a + b) * 14);
+            const T = t / 1000 + seed * 7.3, cycle = 5, n = Math.floor(T / cycle), k = T / cycle - n;
+            const end = n % 2 ? 1 : -1;                                  // the hoop this attack goes for
+            const shot = Math.max(0, (k - 0.72) / 0.28);                 // 0 until the shot, then 0 to 1
+            const players = [];
+            for (let i = 0; i < 4; i++) {
+                let a = 0.3 * Math.sin(T * 0.9 + i * 1.7), b = 0.2 * Math.sin(T * 1.3 + i * 2.3);
+                if (i === 0) { const w = Math.min(1, k / 0.72); a = a * (1 - w) + end * 0.24 * w; b *= 1 - 0.7 * w; } // the shooter
+                players.push({ a, b, i });
+            }
+            players.sort((p, q) => (p.a + p.b) - (q.a + q.b));             // far ones first
+            for (const p of players) {
+                const s = cp(p.a, p.b);
+                drawPerson(g, s.x, s.y, p.i % 2 ? 0x5B8DD6 : 0xE07A5F, SKINS[(p.i * 2 + seed) % 5], 0.9, p.i === 0 && shot > 0 && shot < 0.35 ? 2.5 : 0);
+            }
+            const sh = players.find(p => p.i === 0), hand = cp(sh.a, sh.b);
+            let bx = hand.x + 3, by = hand.y - 1 - Math.abs(Math.sin(T * 9)) * 5;   // dribbling
+            if (shot > 0) {                                                       // flying to the rim
+                const rim = cp(end * 0.41, 0), sx = hand.x + 3, sy = hand.y - 10;
+                bx = sx + (rim.x - sx) * shot;
+                by = sy + (rim.y - 11 - sy) * shot - 18 * shot * (1 - shot);
+            }
+            g.fillStyle(0xE0803A, 1); g.fillCircle(bx, by, 1.6);
+        }
+
+        // Tennis: a rally. The ball flies from one end to the other; the receiver runs to meet it.
+        function drawTennisPlay(g, t, seed) {
+            g.clear();
+            const tp = (a, b) => P((b - a) * 26, (a + b) * 13);
+            const T = t / 1000 / 1.5 + seed * 3.7, n = Math.floor(T), k = T - n;
+            const bAt = i => (hash(i, seed) - 0.5) * 0.6;                 // where each shot is hit from
+            const from = n % 2 ? 1 : -1;
+            const ease = k * k * (3 - 2 * k);
+            const player = e => {
+                const b = e === from ? bAt(n) : bAt(n - 1) + (bAt(n + 1) - bAt(n - 1)) * ease;
+                const p = tp(e * 0.52, b);
+                drawPerson(g, p.x, p.y, e < 0 ? 0xFFFFFF : 0xF2C14E, SKINS[(seed + (e > 0 ? 1 : 3)) % 5], 0.9);
+                g.lineStyle(1.2, 0x34394A, 1); g.lineBetween(p.x + 2, p.y - 5, p.x + 5, p.y - 9);   // racket
+            };
+            player(-1);                                                      // far player first
+            const a = from * 0.48 - from * 0.96 * k, b = bAt(n) + (bAt(n + 1) - bAt(n)) * k;
+            const ball = tp(a, b), z = 4 + 22 * k * (1 - k);
+            g.fillStyle(0x1F3D26, 0.25); g.fillRect(ball.x - 1, ball.y - 0.5, 2, 1);
+            g.fillStyle(0xE8F27A, 1); g.fillCircle(ball.x, ball.y - z, 1.3);
+            player(1);
+            fence(g, 34, 16, false);                                         // the near fence stays in front
+        }
+
+        // Kids playing in front of the school door
+        function drawSchoolKids(g, t, seed) {
+            g.clear();
+            const T = t / 1000 + seed, kids = [];
+            for (let i = 0; i < 5; i++) {
+                const e = 0.5 + 0.4 * Math.sin(T * (0.5 + i * 0.13) + i * 2.1);  // along the front wall
+                const d = 7 + 3 * Math.sin(T * 1.1 + i * 1.3);                 // how far out from it
+                kids.push({ x: -30 + 30 * e - 0.45 * d, y: 15 * e + 0.9 * d, i, jump: i % 2 ? Math.abs(Math.sin(T * 7 + i)) * 2 : 0 });
+            }
+            kids.sort((p, q) => p.y - q.y);
+            for (const k of kids) drawPerson(g, k.x, k.y, KID_SHIRTS[(k.i + seed) % 6], SKINS[(k.i * 3 + seed) % 5], 0.65, k.jump);
+        }
+
+        // Stadium: a crowd around the stands doing a Mexican wave, and a match on the pitch
+        function drawStadiumCrowd(g, t, seed) {
+            g.clear();
+            const H = 22, T = t / 1000, wave = (T * 0.3) % 1;
+            const fp = (a, b) => P((b - a) * 58, (a + b) * 29 - H + 6);    // a point on the pitch
+            const crowd = edges => {
+                for (const hw of [64, 71, 78]) {
+                    const c = [P(-hw, -H), P(0, -H - hw / 2), P(hw, -H), P(0, -H + hw / 2), P(-hw, -H)];
+                    const n = Math.round(hw * 0.4);
+                    for (const e of edges) {
+                        for (let j = 0; j < n; j++) {
+                            const f = j / n, x = c[e].x + (c[e + 1].x - c[e].x) * f, y = c[e].y + (c[e + 1].y - c[e].y) * f;
+                            const off = Math.abs(((e + f) / 4 - wave + 1.5) % 1 - 0.5);  // distance from the wave
+                            g.fillStyle(CROWD[Math.floor(hash(e * 37 + j, hw + seed) * CROWD.length)], 1);
+                            g.fillRect(x - 1, y - 2.5 - (off < 0.035 ? 2 : 0), 2, 2.5);
+                        }
+                    }
+                }
+            };
+            crowd([0, 1]);                                                  // back stands
+            for (let i = 0; i < 10; i++) {                                  // the match
+                const p = fp(0.36 * Math.sin(T * 0.5 + i * 1.9), 0.36 * Math.sin(T * 0.37 + i * 2.7));
+                g.fillStyle(i % 2 ? 0xE07A5F : 0x5B8DD6, 1); g.fillRect(p.x - 1, p.y - 3, 2, 3);
+                g.fillStyle(SKINS[i % 5], 1); g.fillRect(p.x - 0.7, p.y - 4.3, 1.4, 1.3);
+            }
+            const holder = Math.floor(T / 2) % 10;
+            const bp = fp(0.36 * Math.sin(T * 0.5 + holder * 1.9), 0.36 * Math.sin(T * 0.37 + holder * 2.7));
+            g.fillStyle(0xFFFFFF, 1); g.fillRect(bp.x + 1, bp.y - 1, 1.5, 1.5);
+            crowd([2, 3]);                                                  // front stands
+        }
+
+        // Which streets have a bus stop: straight street pieces without a lamp, spread out.
+        // Returns [{ key, dr, dc, alongDc, side }] (side = which side of the street the shelter is on).
+        function busStops(s) {
+            const cand = [];
+            for (const k in s.roads) {
+                if (s.roads[k] !== "road") continue;
+                const [dr, dc] = k.split(",").map(Number);
+                if (isHall(dr, dc) || (s.plaza && ringOf(dr, dc) === 1) || !((dr + dc) & 1)) continue;
+                const links = DIRS.filter(([a, b]) => isStreet(s, dr + a, dc + b));
+                if (links.length !== 2 || links[0][0] !== -links[1][0] || links[0][1] !== -links[1][1]) continue;
+                cand.push({ key: k, dr, dc, alongDc: !links[0][0], side: hash(dr * 1.7, dc * 2.9) < 0.5 ? 1 : -1, h: hash(dr * 7.3, dc * 3.1) });
+            }
+            cand.sort((a, b) => a.h - b.h);
+            const want = Math.max(2, Math.floor(cand.length / 6)), out = [];
+            for (const c of cand) {
+                if (out.length >= want) break;
+                if (!out.some(o => Math.abs(o.dr - c.dr) + Math.abs(o.dc - c.dc) < 4)) out.push(c);
+            }
+            return out.sort((a, b) => Math.atan2(a.dc, a.dr) - Math.atan2(b.dc, b.dr)); // in order round the town: the bus route
+        }
+        const STOP_WAITING = new Map();   // bus stop key -> false while nobody is waiting (someone just got on)
 
         /* =========================================================
            PHASER SCENE
@@ -2797,7 +2981,8 @@
                 this.objs.forEach(o => o.destroy());
                 this.objs = [];
                 this.hits = [];
-                this.fountains = [];
+                this.anims = [];               // animated layers (see below)
+                this.stops = new Map();        // bus stop key -> { ...stop, g }
                 if (this.siteG) { this.siteG.destroy(); this.siteG = null; }
 
                 // every tile a building covers points to that building (2x2 buildings cover 4)
@@ -2836,12 +3021,22 @@
                             this.objs.push(g);
                             this.hits.push({ dr: c.dr, dc: c.dc, hw: b.size === 2 ? 80 : 34, h: TYPES[b.type].height, kind: "building", b });
                             const layers = [g];
-                            if (b.type === "fountain") {
-                                // the moving water: its own layer, redrawn every frame in update()
+                            // Moving things on top of the building (water, players, a crowd):
+                            // their own layer, redrawn every frame in update() while on screen.
+                            //   hours: [from, to) local time when it is busy (otherwise empty)
+                            const seed = b.id % 997;
+                            const anim = {
+                                fountain: { draw: (w, t) => drawFountainWater(w, t + seed * 911) },
+                                basketball: { draw: (w, t) => drawBasketballPlay(w, t, seed), hours: [7, 22] },
+                                tennis: { draw: (w, t) => drawTennisPlay(w, t, seed), hours: [7, 22] },
+                                school: { draw: (w, t) => drawSchoolKids(w, t, seed), hours: [7, 19] },
+                                stadium: { draw: (w, t) => drawStadiumCrowd(w, t, seed), hours: [9, 23], margin: 110 }
+                            }[b.type];
+                            if (anim) {
                                 const w = this.add.graphics();
                                 w.setPosition(g.x, g.y).setDepth(g.depth + 0.5);
                                 this.objs.push(w);
-                                this.fountains.push(w);
+                                this.anims.push({ g: w, ...anim });
                                 layers.push(w);
                             }
                             if (b.id === animateId) {
@@ -2866,10 +3061,15 @@
                     const g = this.add.graphics();
                     g.paint = gg => drawStreetGroup(gg, grp);
                     g.paint(g);
+                    if (grp.kind === "busstop") g.stopKey = grp.key;
                     const c = iso(grp.u, grp.v);
                     g.setPosition(c.x, c.y);
                     g.setDepth(this.depthFor(grp.u, grp.v) + 2);
                     this.objs.push(g);
+                }
+                for (const st of busStops(state)) {
+                    const g = this.objs.find(o => o.paint && o.stopKey === st.key);
+                    this.stops.set(st.key, { ...st, g, backAt: 0 });
                 }
 
                 if (site) {
@@ -2961,33 +3161,90 @@
                 }
             }
 
+            /* ----- birds -----
+               Small flocks in a V, flapping across the sky during the day (more as the town grows).
+               All birds are drawn into one layer above the city. */
+            updateBirds(time, delta) {
+                const g = this.birdG || (this.birdG = this.add.graphics().setDepth(8100));
+                const want = Math.min(4, 1 + Math.floor(hallLevel() / 3));
+                const s = 2 * this.k + 1, range = s * HW * 1.6 + 150;
+                if (!this.flocks || this.flocks.length !== want) {
+                    this.flocks = Array.from({ length: want }, (_, i) => ({
+                        x: (Math.random() * 2 - 1) * range, y: (Math.random() - 0.7) * s * HH, dir: i % 2 ? -1 : 1,
+                        n: 3 + Math.floor(Math.random() * 4), sp: 22 + Math.random() * 12, ph: Math.random() * 6
+                    }));
+                }
+                g.clear();
+                if (LIGHT.glow > 0.5) return;                       // birds roost at night
+                g.lineStyle(1.7, 0x4A4F63, 0.85);
+                for (const f of this.flocks) {
+                    f.x += f.dir * f.sp * delta / 1000;
+                    if (f.x * f.dir > range) {                       // flew off: come back from the other side
+                        f.x = -f.dir * range;
+                        f.y = (Math.random() - 0.7) * s * HH;
+                    }
+                    for (let j = 0; j < f.n; j++) {
+                        const row = Math.ceil(j / 2), side = j % 2 ? 1 : -1;  // leader, then pairs behind it
+                        const x = f.x - f.dir * row * 9, y = f.y + side * row * 5 - 120;
+                        const flap = Math.sin(time / 90 + f.ph + j) * 2.2;
+                        g.lineBetween(x - 4.5, y - flap, x, y);
+                        g.lineBetween(x, y, x + 4.5, y - flap);
+                    }
+                }
+            }
+
             /* ----- traffic ----- */
             // Make the number of pedestrians and cars match the Town Hall level.
             // Objects are reused: we only create or remove the difference.
             syncTraffic() {
-                const lvl = hallLevel();
-                this.resizePool(false, pedestrianCount(lvl));
-                this.resizePool(true, carCount(lvl));
+                const lvl = hallLevel(), nb = state.buildings.length;
+                const walkers = pedestrianCount(lvl, nb);
+                this.resizePool("ped", walkers);
+                this.resizePool("car", carCount(lvl, nb));
+                this.resizePool("bus", busCount(lvl));
+                // the first few walkers have a dog
+                const dogs = dogCount(lvl, walkers);
+                this.movers.filter(m => m.kind === "ped").forEach((m, i) => {
+                    if (i < dogs && !m.dog) m.dog = { g: this.add.graphics(), color: pick(DOG_COLORS), trail: [] };
+                    if (i >= dogs && m.dog) { m.dog.g.destroy(); m.dog = null; }
+                });
                 for (const m of this.movers) if (!m.placed) this.spawn(m);
             }
 
-            resizePool(isCar, n) {
-                const list = this.movers.filter(m => m.isCar === isCar);
+            // kind: "ped" (pedestrian), "car" or "bus". Buses are cars that stop at bus stops.
+            resizePool(kind, n) {
+                const isCar = kind !== "ped";
+                const list = this.movers.filter(m => m.kind === kind);
                 for (let i = list.length; i < n; i++) {
                     const m = {
-                        g: this.add.graphics(), isCar, placed: false, retry: 0, held: null,
+                        g: this.add.graphics(), kind, isCar, placed: false, retry: 0, held: null,
                         side: isCar ? 1 : (Math.random() < 0.5 ? 1 : -1), // which side of the street to walk on
-                        color: pick(CAR_COLORS), phase: Math.random() * 6.28, alongDc: null
+                        color: kind === "bus" ? 0xF2C14E : pick(CAR_COLORS), phase: Math.random() * 6.28, alongDc: null
                     };
-                    if (isCar) m.g.noGlow = true;   // windscreens are not house lights
-                    else { m.shirt = pick(SHIRTS); m.skin = pick(SKINS); drawPedestrian(m.g, m.shirt, m.skin); }
+                    if (kind === "car") m.g.noGlow = true;   // windscreens are not house lights (bus windows do light up)
+                    if (!isCar) { m.shirt = pick(SHIRTS); m.skin = pick(SKINS); drawPedestrian(m.g, m.shirt, m.skin); }
                     this.movers.push(m);
                 }
                 for (const m of list.slice(n)) {  // too many: remove the extras
                     this.releaseLane(m);
                     m.g.destroy();
+                    if (m.dog) m.dog.g.destroy();
                     this.movers.splice(this.movers.indexOf(m), 1);
                 }
+            }
+
+            // Does bus m stop at stop st? Yes when it drives straight along that street (either way)
+            busServes(m, st) {
+                const [ia, ib] = m.din, [oa, ob] = m.dout;
+                return ia === oa && ib === ob;
+            }
+
+            // The stop bus m is heading for next (the stops are listed in route order)
+            busTarget(m) {
+                const keys = [...this.stops.keys()];
+                if (!keys.length) return null;
+                if (!this.stops.has(m.target)) m.target = pick(keys);
+                return this.stops.get(m.target);
             }
 
             /* How movement works:
@@ -3065,6 +3322,14 @@
                 const [ia, ib] = din;
                 const options = DIRS.filter(([a, b]) => ok(a, b) && !(a === -ia && b === -ib));
                 if (!options.length) return ok(-ia, -ib) ? [-ia, -ib] : null;
+                // a bus mostly takes the turn that brings it closest to its next stop
+                // (not always, so it can't get stuck going back and forth)
+                const t = m.kind === "bus" && options.length > 1 && Math.random() < 0.75 ? this.busTarget(m) : null;
+                if (t) {
+                    const far = ([a, b]) => Math.abs(r + a - t.dr) + Math.abs(c + b - t.dc);
+                    const best = Math.min(...options.map(far));
+                    return pick(options.filter(o => far(o) === best));
+                }
                 return pick(options.flatMap(o => (o[0] === ia && o[1] === ib) ? [o, o] : [o]));
             }
 
@@ -3228,21 +3493,64 @@
                     }
                     if (m.fade < 1) { m.fade = Math.min(1, m.fade + dt * 2); m.g.setAlpha(m.fade); }
 
-                    if (m.dist >= m.len) {
-                        if (this.nextLeg(m)) m.wait = 0;
+                    if (m.stopFor > 0) {
+                        m.stopFor -= dt;                                   // bus waiting at a stop
+                    } else if (m.dist >= m.len) {
+                        if (this.nextLeg(m)) { m.wait = 0; m.stopped = false; }
                         else if ((m.wait += dt) > CAR_MAX_WAIT) m.leaving = true;  // traffic jam: give up
                     } else {
                         m.dist = Math.min(m.len, m.dist + (m.isCar ? CAR_SPEED : PED_SPEED) * dt);
+                        // a bus halfway along a street with a stop on its side pulls in for a moment
+                        if (m.kind === "bus" && !m.stopped && m.dist >= m.len / 2) {
+                            const st = this.stops.get(keyOf(m.tile[0], m.tile[1]));
+                            if (st && this.busServes(m, st)) {
+                                m.stopped = true;
+                                m.stopFor = BUS_STOP_TIME;
+                                this.boardBus(st, time, m);
+                            }
+                        }
                     }
 
                     // grid position -> screen position; depth uses the same rule as buildings
                     const [gr, gc, alongDc] = this.positionOf(m);
-                    if (m.isCar && alongDc !== m.alongDc) { m.alongDc = alongDc; drawCar(m.g, alongDc, m.color); } // only when it turns
+                    if (m.isCar && alongDc !== m.alongDc) { m.alongDc = alongDc; drawCar(m.g, alongDc, m.color, m.kind === "bus"); } // only when it turns
                     const p = iso(gr, gc);
                     const bob = m.isCar ? 0 : Math.abs(Math.sin(time / 130 + m.phase)) * 1.2; // walking bounce
                     m.g.setPosition(p.x, p.y - bob);
                     m.g.setDepth(this.depthFor(gr, gc) + 3);
+                    if (m.dog) this.walkDog(m, gr, gc, p, time);
                 }
+            }
+
+            // The dog follows a little way behind its walker, along exactly the same path:
+            // we remember where the walker has been and put the dog 0.13 tiles back along it.
+            walkDog(m, gr, gc, p, time) {
+                const d = m.dog, tr = d.trail, last = tr[tr.length - 1];
+                if (!last || Math.hypot(gr - last[0], gc - last[1]) > 0.02) {
+                    if (last && Math.hypot(gr - last[0], gc - last[1]) > 0.5) tr.length = 0;  // walker respawned
+                    tr.push([gr, gc]);
+                    if (tr.length > 14) tr.shift();
+                }
+                let pos = tr[0], dist = 0;
+                for (let i = tr.length - 1; i > 0; i--) {
+                    dist += Math.hypot(tr[i][0] - tr[i - 1][0], tr[i][1] - tr[i - 1][1]);
+                    if (dist >= 0.13) { pos = tr[i - 1]; break; }
+                }
+                const q = iso(pos[0], pos[1]);
+                const dir = p.x >= q.x ? 1 : -1;
+                const step = Math.floor(time / 110 + m.phase) % 2;
+                drawDog(d.g, d.color, dir, p.x - q.x + 2 * m.side, p.y - q.y - 6, step);
+                d.g.setPosition(q.x, q.y).setAlpha(m.g.alpha).setVisible(m.g.visible);
+                d.g.setDepth(this.depthFor(pos[0], pos[1]) + 3);
+            }
+
+            // Someone gets on the bus: the stop is empty for a while, then someone new arrives
+            boardBus(st, time, bus) {
+                const keys = [...this.stops.keys()];
+                if (bus) bus.target = keys[(keys.indexOf(st.key) + 1) % keys.length];   // on to the next stop
+                STOP_WAITING.set(st.key, false);
+                st.backAt = time + 9000 + Math.random() * 9000;
+                if (st.g) { st.g.clear(); st.g.paint(st.g); }
             }
 
             /* ----- day and night ----- */
@@ -3297,11 +3605,23 @@
                 const site = currentSite();
                 if (this.siteG && site) drawSite(this.siteG, site.type, state.active ? this.siteP : 1, time);
 
-                // fountain water (only the fountains on screen, to save work on phones)
-                const view = this.cam.worldView;
-                for (const w of this.fountains) {
-                    const onScreen = w.x > view.x - 40 && w.x < view.right + 40 && w.y > view.y - 20 && w.y < view.bottom + 60;
-                    if (onScreen) drawFountainWater(w, time + w.x * 7);   // offset so fountains aren't in sync
+                // animated layers: fountain water, players, kids, crowds. Only the ones on screen
+                // are drawn (to save work on phones), and courts are empty outside their hours.
+                const view = this.cam.worldView, hour = localHour();
+                for (const a of this.anims) {
+                    const w = a.g, m = a.margin || 45;
+                    if (w.x < view.x - m || w.x > view.right + m || w.y < view.y - m / 2 || w.y > view.bottom + m * 1.5) continue;
+                    const busy = !a.hours || (hour >= a.hours[0] && hour < a.hours[1]);
+                    if (busy) { a.draw(w, time); a.empty = false; }
+                    else if (!a.empty) { w.clear(); a.empty = true; }
+                }
+                this.updateBirds(time, delta);
+                // someone new turns up at a bus stop a while after the last person got on
+                for (const st of this.stops.values()) {
+                    if (STOP_WAITING.get(st.key) === false && time > st.backAt) {
+                        STOP_WAITING.delete(st.key);
+                        if (st.g) { st.g.clear(); st.g.paint(st.g); }
+                    }
                 }
                 this.updateTraffic(time, delta);
             }
